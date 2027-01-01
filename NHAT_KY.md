@@ -12,6 +12,32 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 — Màn Dự toán: điền sẵn, theo dõi, dự kiến tồn (v67)
+
+**Vấn đề:** Khoa lập dự toán bằng tab `quan_ly_tai_chinh` trên Sheet, app không có. Bảng đó lệch ở 3 chỗ:
+hạng mục chưa chi bị lấp bằng định mức, khoản thiếu hạng mục bị bỏ sót, tiền đang cho mượn không trừ.
+
+**Quyết định:** thêm màn Dự toán trong app (không làm tool riêng vì thực chi đã nằm sẵn ở đây), lưu ở tab
+mới `du_toan`. Ba phần: điền sẵn theo trung bình 6 tháng trọn gần nhất; từng hạng mục đã chi/còn lại/vượt;
+dự kiến tồn tháng này + 5 tháng tới.
+
+**Vì sao:**
+- Khoản hiếm (có ở chưa tới nửa số tháng, như một lần trả nợ lớn) điền 0 kèm ghi chú, không chia đều: chia đều
+  thì tháng nào cũng gánh một khoản không có thật.
+- Dự kiến tồn = khả dụng + còn phải thu − còn phải chi (từng hạng mục, vượt thì còn 0). Dự toán và thực chi
+  không bao giờ trộn vào một ô như bảng cũ. Tiền cho mượn không giả định sẽ thu về, ghi riêng một dòng.
+- Khoản thiếu hạng mục có dòng riêng, bấm sang Thống kê để chọn.
+- Số tồn che chung công tắc với con mắt trang chủ, vì từ nó suy ngược ra được số dư.
+- Lưu thẳng vào máy rồi gửi nền; `saveBudget` thay trọn tháng nên gửi lại được khi mạng lỗi.
+
+**Kiểm:** node 177/177 (28 mới), Chromium 18/18 + 30/30; phá thử 6 chỗ thì cả 6 đều đỏ. Chạy công thức trên bản
+xuất Sheet thật (chỉ đọc): khả dụng khớp số cộng độc lập. CHƯA chạy trên Apps Script thật.
+
+**Rủi ro:** phải dán lại `Code.gs` thì dự toán mới lên Sheet; chưa dán thì màn vẫn chạy, số giữ trên máy và
+có dòng nhắc. Tab `quan_ly_tai_chinh` giữ số gõ tay 05/2025–04/2026 không có trong sổ app: ẩn, đừng xóa.
+
+---
+
 ## 2026-10-26 (tối) — Nút con mắt che số trên thẻ số dư (v66)
 
 **Vấn đề:** Đổi định danh (v65) đã lên thật mà Chrome Xiaomi vẫn không cài được app → app vẫn chạy

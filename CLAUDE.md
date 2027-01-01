@@ -24,7 +24,8 @@
 
 App PWA quản lý **chi tiêu cá nhân + công nợ** (ai nợ mình, mình nợ ai). Mỗi người dùng có **Google
 Sheet + Google Apps Script riêng** → dữ liệu độc lập, cá nhân hóa qua Sheet (tên người, hạng mục).
-Phạm vi đã chốt: **nhập liệu + theo dõi + công nợ**. Hoạch định/định mức → user tự làm bằng Sheet.
+Phạm vi đã chốt: **nhập liệu + theo dõi + công nợ + dự toán tháng** (Khoa thêm dự toán 01/01/2027, thay
+chốt cũ "hoạch định/định mức tự làm bằng Sheet").
 
 ---
 
@@ -61,6 +62,9 @@ nên frontend giữ bản sao cả sổ (`ct_book`), vẽ từ đó rồi `syncB
 test mục 12 so hai bên. Lệnh ghi chạy nền (`saveInBackground`), xong thì chép dòng vừa ghi vào sổ
 trên máy (`bookAddRows`/`bookEditRow` = bản dịch `addRow/addSplit/addFronted/editRow` → **sửa luật
 ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google có hạn chờ: đọc 30s, ghi 90s.
+**DỰ TOÁN (v67):** tab `du_toan` (Tháng yyyy-MM | Loại | Hạng mục | Số tiền), tự tạo khi lưu lần đầu. Trên máy là
+`ct_budget`; `saveBudget` thay TRỌN một tháng nên gửi lại được, không trùng dòng. Thực chi luôn tính từ sổ, không lưu
+ở tab này. Công thức `bud*` chỉ nằm ở index.html (Code.gs chỉ cất/đọc). Test mục 17 + `tests/budget.browser.js`.
 
 ---
 

@@ -5,7 +5,8 @@
    CẤU TRÚC SHEET (tự tạo khi chạy lần đầu):
    ├── to_nhap_lieu    : dữ liệu chi tiêu (7 cột)
    ├── danh_sach_ten   : A=Tên | B=Từ khóa tắt (phẩy)   ← dòng 2 = CHỦ SỞ HỮU
-   └── hang_muc        : A=Emoji | B=Tên | C=Loại | D=Từ khóa
+   ├── hang_muc        : A=Emoji | B=Tên | C=Loại | D=Từ khóa
+   └── du_toan         : A=Tháng (yyyy-MM) | B=Loại | C=Hạng mục | D=Số tiền  ← tạo khi lưu dự toán lần đầu
 
    Muốn thêm tên/hạng mục: thêm trong app HOẶC gõ thẳng vào Sheet.
    KHÔNG cần sửa code này nữa.
@@ -22,6 +23,7 @@ var TAB_DATA   = "to_nhap_lieu";
 var TAB_PEOPLE = "danh_sach_ten";
 var TAB_CATS   = "hang_muc";
 var TAB_CFG    = "cau_hinh";
+var TAB_BUDGET = "du_toan";
 
 // ============ DỮ LIỆU MẪU (chỉ dùng seed lần đầu) ============
 var SEED_PEOPLE = [
@@ -330,6 +332,45 @@ function balanceOf(data) {
   };
 }
 
+// ============ DỰ TOÁN ============
+// Mỗi dòng = 1 hạng mục của 1 tháng. Chỉ đụng tab du_toan, không đụng sổ giao dịch.
+// Ô tháng ghi dạng chữ; nếu ai sửa tay làm Sheet đổi nó thành ngày thì vẫn đọc ra yyyy-MM.
+function readBudget() {
+  var s = getSS().getSheetByName(TAB_BUDGET);
+  if (!s || s.getLastRow() < 2) return [];
+  return s.getRange(2, 1, s.getLastRow() - 1, 4).getValues()
+    .map(function(r) {
+      return {
+        month:  r[0] instanceof Date ? Utilities.formatDate(r[0], "GMT+7", "yyyy-MM") : String(r[0]).trim(),
+        type:   String(r[1]).trim(),
+        name:   String(r[2]).trim(),
+        amount: Number(r[3]) || 0
+      };
+    })
+    .filter(function(x) { return /^\d{4}-\d{2}$/.test(x.month) && x.name; });
+}
+
+// Thay TRỌN dự toán của 1 tháng, giữ nguyên các tháng khác. Gửi lại y hệt thì kết quả không đổi
+// → app được phép gửi lại khi mạng lỗi mà không sợ ghi trùng.
+function writeBudget(month, items) {
+  var ss = getSS();
+  var s  = ss.getSheetByName(TAB_BUDGET);
+  if (!s) {
+    s = ss.insertSheet(TAB_BUDGET);
+    s.getRange(1, 1, 1, 4).setValues([["Tháng", "Loại", "Hạng mục", "Số tiền"]]).setFontWeight("bold");
+  }
+  var oldRows = Math.max(s.getLastRow() - 1, 0);
+  var out = readBudget().filter(function(x) { return x.month !== month; })
+    .concat(items)
+    .map(function(x) { return [x.month, x.type, x.name, x.amount]; });
+  out.sort(function(a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+
+  // Ghi đè trước, xóa phần đuôi thừa sau → đứt giữa chừng cũng không có lúc nào tab bị trống.
+  s.getRange(2, 1, out.length, 1).setNumberFormat("@");   // giữ "2027-01" là chữ, không thành ngày
+  s.getRange(2, 1, out.length, 4).setValues(out);
+  if (oldRows > out.length) s.getRange(2 + out.length, 1, oldRows - out.length, 4).clearContent();
+}
+
 function ok(data) {
   return ContentService
     .createTextOutput(JSON.stringify(Object.assign({ success: true }, data)))
@@ -346,7 +387,8 @@ function err(msg) {
 // Các action GHI — phải xếp hàng qua khóa, không cho 2 lệnh ghi chạy chồng nhau
 // (2 lệnh ghi đồng thời có thể chen dòng → firstRow sai → Undo xóa nhầm dòng).
 var WRITE_ACTIONS = { addRow:1, addSplit:1, addPaidBy:1, addFronted:1, editRow:1,
-                      deleteRow:1, markCollected:1, setBalance:1, addPerson:1, addCategory:1 };
+                      deleteRow:1, markCollected:1, setBalance:1, addPerson:1, addCategory:1,
+                      saveBudget:1 };
 
 function doGet(e) {
   var p = e.parameter;
@@ -676,6 +718,31 @@ function doGet(e) {
         writeCfg("so_du_ban_dau", bal);
         writeCfg("tu_ngay", date);
         return ok({ startBalance: bal, startDate: date });
+      }
+
+      // ── Dự toán: đọc tất cả tháng ──────────────────────────
+      case "getBudget": {
+        return ok({ budget: readBudget() });
+      }
+
+      // ── Dự toán: lưu trọn 1 tháng ──────────────────────────
+      // items = JSON [["c"|"t", tên hạng mục, số tiền], ...]; c = Cá nhân (chi), t = Thu nhập
+      case "saveBudget": {
+        var month = String(p.month || "");
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return err("Tháng dự toán không hợp lệ");
+        var raw = JSON.parse(p.items || "[]");
+        if (!Array.isArray(raw) || !raw.length) return err("Dự toán trống");
+
+        var items = [];
+        for (var bi = 0; bi < raw.length; bi++) {
+          var bType = raw[bi][0] === "c" ? "Cá nhân" : raw[bi][0] === "t" ? "Thu nhập" : "";
+          var bName = String(raw[bi][1] || "").trim();
+          var bAmt  = Number(raw[bi][2]);
+          if (!bType || !bName || !isFinite(bAmt) || bAmt < 0) return err("Dòng dự toán không hợp lệ: " + bName);
+          items.push({ month: month, type: bType, name: bName, amount: Math.round(bAmt) });
+        }
+        writeBudget(month, items);
+        return ok({ month: month, count: items.length });
       }
 
       // ── Đánh dấu đã thu ────────────────────────────────────

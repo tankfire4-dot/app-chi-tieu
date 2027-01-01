@@ -55,19 +55,31 @@ function makeBackend(rows, cfg = [], cats = [], fmtDate = (d) => d) {
                    getRange: (r, c, nr, nc) => ({ getValues: () => cats.slice(r - 2, r - 2 + nr).map(x => x.slice(c - 1, c - 1 + nc)) }) };
   const cfgTab = { getLastRow: () => cfg.length + 1,
                    getRange: (r, c, nr, nc) => ({ getValues: () => cfg.slice(r - 2, r - 2 + nr).map(x => x.slice(c - 1, c - 1 + nc)) }) };
+  // Tab du_toan: CHƯA có cho tới khi saveBudget tạo (như Sheet thật). budgetRows gồm cả dòng tiêu đề.
+  let budgetRows = null;
+  const budTab = {
+    getLastRow: () => budgetRows.length,
+    getRange: (r, c, nr, nc) => { const o = {
+      getValues: () => budgetRows.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc)),
+      setValues: (v) => { v.forEach((x, i) => { budgetRows[r - 1 + i] = x.slice(); }); return o; },
+      clearContent: () => { budgetRows.splice(r - 1, nr); return o; },   // chỉ dùng cho phần đuôi
+      setNumberFormat: () => o, setFontWeight: () => o }; return o; }
+  };
   const out = (t) => ({ __text: t, setMimeType: () => out(t) });
   const ctx = vm.createContext({
-    SpreadsheetApp: { openById: () => ({ getSheetByName: (n) => (n === 'to_nhap_lieu' ? sheet : n === 'cau_hinh' ? cfgTab : n === 'hang_muc' ? catTab : emptyTab) }) },
+    SpreadsheetApp: { openById: () => ({ insertSheet: (n) => { if (n !== 'du_toan') throw new Error('tạo nhầm tab ' + n); budgetRows = []; return budTab; }, getSheetByName: (n) => (n === 'du_toan' ? (budgetRows ? budTab : null) : n === 'to_nhap_lieu' ? sheet : n === 'cau_hinh' ? cfgTab : n === 'hang_muc' ? catTab : emptyTab) }) },
     ContentService: { createTextOutput: out, MimeType: { JSON: 'application/json' } },
     Utilities:      { formatDate: fmtDate },
     LockService:    { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     console
   });
   vm.runInContext(GAS_SRC, ctx);
-  return function call(params) {
+  call.budgetRows = () => budgetRows;
+  return call;
+  function call(params) {
     ctx.__e = { parameter: Object.assign({ token: 'chi_tieu_app_secret_2024' }, params) };
     return JSON.parse(vm.runInContext('doGet(__e)', ctx).__text);
-  };
+  }
 }
 
 // ============ DOM GIẢ + FRONTEND THẬT ============
@@ -824,6 +836,107 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
     const lanDau = await hetGio(phat('https://x.github.io/app-chi-tieu/', 'navigate'), 200);
     check('16.4 chưa có bản lưu → đi mạng như thường', lanDau && lanDau.ok === true, lanDau);
   }
+}
+
+// ============ 17. DỰ TOÁN (01/01/2027) ============
+{
+  const sleep = () => new Promise(r => setTimeout(r, 0));
+  const HOM_NAY = "{ const D = Date; Date = class extends D { constructor(...a) { a.length ? super(...a) : super(2027, 0, 15, 9); } }; }";
+  const cats = [['🍜','Tiền ăn','Cá nhân',''], ['💳','Trả nợ','Cá nhân',''], ['📚',"Học 'tập' <b>",'Cá nhân',''], ['💵','Lương','Thu nhập','']];
+  const so = [];
+  // 7 tháng trọn 06→12/2026: tháng 6 nằm NGOÀI cửa sổ 6 tháng (số to để lộ nếu tính nhầm)
+  so.push(row('01/06/2026','Cá nhân','Tiền ăn',90000000));
+  ['07','08','09','10','11','12'].forEach((m, i) => {
+    so.push(row(`05/${m}/2026`,'Cá nhân','Tiền ăn',2000000 + i * 200000));   // TB = 2.500.000
+    so.push(row(`01/${m}/2026`,'Thu nhập','Lương',10000000));
+  });
+  so.push(row('20/11/2026','Cá nhân','Trả nợ',10500000));                    // 1/6 tháng → hiếm
+  so.push(row('20/12/2026','Cá nhân','',600000));                             // thiếu hạng mục
+  so.push(row('10/01/2027','Cá nhân','Tiền ăn',700000));
+  so.push(row('11/01/2027','Cá nhân','',50000));
+  so.push(row('12/01/2027','Cho mượn/ Ứng','Khác',300000,{ name: 'Quan' }));
+  const cfg = [['so_du_ban_dau', 100000000], ['tu_ngay', '01/06/2026']];
+  const be = makeBackend(so, cfg, cats);
+  const soTruoc = JSON.stringify(so);
+  const app = makeApp(be);
+  app.run(HOM_NAY);
+  app.run('applyConfig(__in)', be({ action: 'getConfig' }));
+  app.run("S.screen = 'budget'");
+  await app.run('loadBudget()');
+  const man = () => app.els.get('budget-content').innerHTML;
+  const J = (code) => JSON.parse(app.run(`JSON.stringify(${code})`));
+
+  const sg = J("budSuggest(S.book.rows, '2027-01', '2027-01')");
+  eq('17.1 trung bình đúng 6 tháng trọn, không lẫn tháng này/tháng 6', [sg.n, sg.c['Tiền ăn'].value], [6, 2500000]);
+  eq('17.1 khoản hiếm để 0, vẫn nhớ tổng', [sg.c['Trả nợ'].rare, sg.c['Trả nợ'].value, sg.c['Trả nợ'].total], [true, 0, 10500000]);
+  check('17.1 khoản thiếu hạng mục không thành dòng điền sẵn', !('' in sg.c));
+  eq('17.1 dự toán tháng xa vẫn chỉ dựa tháng đã qua', J("budSuggest(S.book.rows, '2027-05', '2027-01')").c['Tiền ăn'].value, 2500000);
+
+  // Tính tay: 100tr + 60tr lương − 90tr − 15tr ăn − 10,5tr nợ − 0,6tr − 0,7tr − 0,05tr − 0,3tr cho mượn
+  const DU = 42850000;
+  const f = J("budForecast(S.book.rows, S.cfg, '2027-01', '2027-03')");
+  eq('17.2 tồn khởi điểm = số dư khả dụng trang chủ = backend', [f[0].start, be({ action: 'getBalance' }).balance], [DU, DU]);
+  eq('17.2 cuối tháng này = khả dụng + lương chưa về − phần ăn còn lại', f[0].end, DU + 10000000 - 1800000);
+  eq('17.2 tháng sau nối tiếp trọn dự toán', [f[1].end, f[2].end], [f[0].end + 7500000, f[0].end + 15000000]);
+  eq('17.2 chi vượt → phần còn lại 0, không thành số âm', app.run("budRemain({a:100,b:50}, {a:130,b:20})"), 30);
+  check('17.3 màn nói rõ đang tạm tính + có dòng chưa chọn hạng mục', man().includes('trung bình 6 tháng') && man().includes('Chưa chọn hạng mục'));
+  check('17.3 màn báo tiền đang cho mượn chưa cộng', man().includes('Chưa cộng 300.000'));
+
+  // Lưu: sửa Tiền ăn = 3.000.000
+  app.run('openBudgetEdit()');
+  const iAn = app.run("S.budEdit.items.findIndex(x => x.name === 'Tiền ăn')");
+  const o = app.run('budType(__in.el, __in.i); __in.el', { el: { value: '3000' }, i: iAn });
+  eq('17.4 gõ 3000 = 3.000.000đ', [o.value, app.run(`S.budEdit.items[${iAn}].value`)], ['3.000', 3000000]);
+  await app.run('budSubmit()');
+  const tab = () => be.budgetRows();
+  check('17.4 lên Sheet đúng dòng', tab().some(r => r[0] === '2027-01' && r[1] === 'Cá nhân' && r[2] === 'Tiền ăn' && r[3] === 3000000), tab());
+  eq('17.4 lưu xong hết dấu "chưa lên Sheet"', J('S.budget.dirty'), {});
+  eq('17.4 tồn đổi theo dự toán mới', J("budForecast(S.book.rows, S.cfg, '2027-01', '2027-01')")[0].end, DU + 10000000 - 2300000);
+  check('17.4 tên hạng mục lạ không vỡ màn', !man().includes('<b>') && !app.els.get('bud-rows').innerHTML.includes('<b>'));
+
+  // Tháng 2 + lưu lại tháng 1: không trùng, không mất tháng kia
+  const n1 = tab().length;
+  app.run("S.budKey = '2027-02'; openBudgetEdit(); budFill('prev')");
+  eq('17.5 chép như tháng trước', app.run(`S.budEdit.items[${iAn}].value`), 3000000);
+  await app.run('budSubmit()');
+  const n2 = tab().length;
+  be({ action: 'saveBudget', month: '2027-01', items: JSON.stringify([['c','Tiền ăn',1000000]]) });
+  eq('17.5 lưu lại tháng 1 thay trọn tháng 1, tháng 2 còn nguyên',
+     [tab().filter(r => r[0] === '2027-01').length, tab().filter(r => r[0] === '2027-02').length, tab().length], [1, n2 - n1, n2 - n1 + 2]);
+  await app.run('budSync()');
+  eq('17.5 máy nhận số sửa từ Sheet', J("S.budget.months['2027-01']"), { c: { 'Tiền ăn': 1000000 }, t: {} });
+
+  // Mất mạng → giữ trên máy, tải lại app vẫn còn, có mạng thì tự lên
+  app.net.offline = true;
+  app.run("S.budKey = '2027-03'; openBudgetEdit(); S.budEdit.items[0].value = 7000000");
+  await app.run('budSubmit()');
+  check('17.6 mất mạng → màn nói chưa lên Sheet', man().includes('chưa lên Sheet') && man().includes('Thử lại'));
+  app.run('cleanOldCache(); S.budget = budLoad()');
+  eq('17.6 mở lại app vẫn còn số', app.run("S.budget.months['2027-03'].c[S.budEdit.items[0].name]"), 7000000);
+  app.net.offline = false;
+  await app.run('budSync()');
+  check('17.6 có mạng → tự lên Sheet, hết cảnh báo', tab().some(r => r[0] === '2027-03' && r[3] === 7000000) && !man().includes('Thử lại'));
+
+  // Backend cũ chưa dán Code.gs mới
+  const cu = makeApp((p) => /Budget$/.test(p.action) ? { success: false, error: 'Unknown action: ' + p.action } : be(p));
+  cu.run(HOM_NAY); cu.run('applyConfig(__in)', be({ action: 'getConfig' })); cu.run("S.screen = 'budget'");
+  await cu.run('loadBudget()');
+  check('17.7 Apps Script bản cũ → nói đúng việc cần làm, màn vẫn tính được', cu.els.get('budget-content').innerHTML.includes('dán lại Code.gs') && cu.els.get('budget-content').innerHTML.includes('Dự kiến tồn'));
+
+  // Backend từ chối dữ liệu hỏng
+  const xau = [{ month: '2027-13', items: '[["c","A",1]]' }, { month: '2027-01', items: '[]' }, { month: '2027-01', items: '[["x","A",1]]' }, { month: '2027-01', items: '[["c","A",-5]]' }, { month: '2027-01', items: '[["c","A","abc"]]' }];
+  const t0 = JSON.stringify(tab());
+  eq('17.8 dữ liệu hỏng bị từ chối', xau.map(x => be(Object.assign({ action: 'saveBudget' }, x)).success), xau.map(() => false));
+  eq('17.8 từ chối thì tab giữ nguyên', JSON.stringify(tab()), t0);
+  eq('17.9 SỔ GIAO DỊCH không đổi một ô nào sau mọi thao tác dự toán', JSON.stringify(so), soTruoc);
+
+  // Tháng đã qua
+  app.run("budOpen('2026-11')");
+  check('17.10 tháng cũ không lập → chỉ hiện thực chi, không bịa dự toán', man().includes('không lập dự toán') && !man().includes('Còn ') && !man().includes('Vượt'));
+  check('17.10 HTML sạch NaN/undefined', !/NaN|undefined|Infinity/.test(man()));
+  const dai = app.net.calls.filter(c => c.action === 'saveBudget').map(c => new URLSearchParams(c).toString().length);
+  check('17.11 lệnh lưu đủ ngắn để đi bằng GET (< 6000 ký tự)', Math.max(...dai) < 6000, dai);
+  await sleep();
 }
 
 // ============ KẾT ============

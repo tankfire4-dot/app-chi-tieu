@@ -159,6 +159,12 @@
     .money-hidden .money::after{content:'••••••';font-size:12px;letter-spacing:1px}
     .money-hidden #card-total::after{content:'••••••••';font-size:2.5rem;letter-spacing:2px}
     .money-hidden #card-real::after{font-size:14px}
+    .money-hidden #bud-end::after{content:'••••••••';font-size:2rem;letter-spacing:2px}
+    .bud-arrow{width:36px;height:36px;border-radius:12px;border:0;color:#d1d5db;font-size:20px;line-height:1;cursor:pointer}
+    .bud-arrow:disabled{opacity:.25}
+    .bud-inp{width:92px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px 0 0 12px;border-right:0;padding:10px 0 10px 8px;color:#fff;font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+    .bud-inp:focus{outline:none;border-color:#6366f1}
+    .bud-k{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-left:0;border-radius:0 12px 12px 0;padding:10px 8px 10px 0;color:#6b7280;font-size:15px;font-weight:600}
   </style>
 </head>
 <body>
@@ -421,6 +427,22 @@
   </div>
 </div>
 
+<!-- ===== DỰ TOÁN ===== -->
+<div id="s-budget" class="screen hidden money-hidden" style="overflow-y:auto;padding-bottom:90px">
+  <div class="px-5 pt-14 pb-4 flex items-center justify-between">
+    <h2 class="text-white font-bold text-xl">Dự toán</h2>
+    <div class="flex items-center gap-1">
+      <button id="bud-prev" class="glass bud-arrow" aria-label="Tháng trước" onclick="budMove(-1)">‹</button>
+      <span id="bud-month" class="text-white text-sm font-semibold text-center" style="min-width:104px">---</span>
+      <button id="bud-next" class="glass bud-arrow" aria-label="Tháng sau" onclick="budMove(1)">›</button>
+    </div>
+  </div>
+  <div class="px-4" id="budget-content">
+    <div class="skel h-40 rounded-2xl mb-4"></div>
+    <div class="skel h-48 rounded-2xl"></div>
+  </div>
+</div>
+
 <!-- ===== NAV ===== -->
 <nav id="nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-10 hidden"
   style="background:rgba(11,13,23,0.92);backdrop-filter:blur(28px);border-top:1px solid rgba(255,255,255,0.08);padding-bottom:env(safe-area-inset-bottom)">
@@ -428,6 +450,7 @@
     <button id="nav-home"  onclick="go('home')"  class="nav-item flex-1 py-3 flex flex-col items-center gap-1"><svg class="ni w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg><span class="ni text-xs font-semibold">Trang chủ</span></button>
     <button id="nav-debts" onclick="go('debts')" class="nav-item flex-1 py-3 flex flex-col items-center gap-1"><svg class="ni w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="ni text-xs font-semibold">Công nợ</span></button>
     <button id="nav-stats" onclick="go('stats')" class="nav-item flex-1 py-3 flex flex-col items-center gap-1"><svg class="ni w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg><span class="ni text-xs font-semibold">Thống kê</span></button>
+    <button id="nav-budget" onclick="go('budget')" class="nav-item flex-1 py-3 flex flex-col items-center gap-1"><svg class="ni w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 15l2.5 2.5L16 12.5"/></svg><span class="ni text-xs font-semibold">Dự toán</span></button>
   </div>
 </nav>
 
@@ -546,6 +569,18 @@
   </div>
 </div>
 
+<!-- Sửa dự toán -->
+<div id="bs-budget" class="bsheet-wrap" onclick="closeBs('bs-budget')">
+  <div class="bsheet" onclick="event.stopPropagation()" style="max-height:88dvh;display:flex;flex-direction:column">
+    <div class="drag-pill" style="flex-shrink:0"></div>
+    <p id="bud-title" class="text-white font-bold text-lg mb-3" style="flex-shrink:0"></p>
+    <div id="bud-fill" class="flex gap-2 mb-3" style="flex-shrink:0"></div>
+    <div id="bud-rows" style="overflow-y:auto;flex:1;min-height:0"></div>
+    <div id="bud-sum" class="text-sm" style="flex-shrink:0;border-top:1px solid rgba(255,255,255,0.08);padding:12px 0"></div>
+    <button class="btn grad-btn" style="padding:14px;flex-shrink:0" onclick="budSubmit()">Lưu dự toán</button>
+  </div>
+</div>
+
 <!-- Debt confirm -->
 <div id="bs-debt" class="bsheet-wrap" onclick="closeBs('bs-debt')">
   <div class="bsheet" onclick="event.stopPropagation()" style="max-height:88dvh;display:flex;flex-direction:column">
@@ -572,7 +607,7 @@ let HM_THU      = ['💵 Lương','🎁 Thưởng','📦 Thu nhập khác'].map(
 const AVATAR_COLORS = ['bg-indigo-900 text-indigo-300','bg-purple-900 text-purple-300','bg-pink-900 text-pink-300','bg-orange-900 text-orange-300','bg-teal-900 text-teal-300','bg-amber-900 text-amber-300','bg-rose-900 text-rose-300','bg-emerald-900 text-emerald-300','bg-blue-900 text-blue-300','bg-cyan-900 text-cyan-300'];
 
 // ============ STATE ============
-let S = { url:'', pending:[], book:null, cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
+let S = { url:'', pending:[], book:null, budget:{months:{},dirty:{},ver:0}, budKey:'', budErr:'', cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
 
 // ============ CACHE ============
 const CACHE_TTL = { getConfig: 86400 };   // dữ liệu giao dịch không qua cache này nữa — xem SỔ TRÊN MÁY
@@ -592,7 +627,7 @@ function cacheSet(params, data) {
 // Apps Script hay trả 404/302 chập chờn khi bị bắn nhiều request cùng lúc. Thử lại cho lệnh ĐỌC
 // (idempotent, an toàn). Lệnh GHI KHÔNG tự thử lại — tránh ghi trùng (lệnh có thể đã vào Sheet dù
 // phản hồi lỗi). Muốn cho phép thử lại thủ công thì truyền {retry:n}.
-const READ_ACTIONS = new Set(['getConfig','getRows','getBalance','getStats','getDebts','getPeople','getHome','getStatsBundle']);
+const READ_ACTIONS = new Set(['getConfig','getRows','getBalance','getStats','getDebts','getPeople','getHome','getStatsBundle','getBudget']);
 // Hạn chờ mỗi lần gọi Google (29/09). Không có hạn thì một lượt treo giữ "đang đồng bộ…" mãi — mọi màn
 // bám chung lượt đó tới khi tắt hẳn app. ĐỌC: 30s rồi thử lại (Google nguội đo 23–42s/lệnh 25/09; lượt
 // bị bỏ vẫn đánh thức Google nên lượt sau thường ~3s). GHI: 90s (trên mức nguội tệ nhất đo được ~80s),
@@ -680,7 +715,7 @@ function doLogout(btn) {
 // không ai xóa, có bản ~140KB → chiếm chỗ của sổ trên máy. Chỉ giữ sổ + cache cấu hình.
 function cleanOldCache() {
   try {
-    const keep = k => k === BOOK_KEY || k === cacheKey({action:'getConfig'});
+    const keep = k => k === BOOK_KEY || k === BUD_KEY || k === cacheKey({action:'getConfig'});
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.filter(k => k && k.indexOf('ct_') === 0 && !keep(k)).forEach(k => localStorage.removeItem(k));
@@ -689,6 +724,7 @@ function cleanOldCache() {
 
 async function enterApp() {
   cleanOldCache();
+  S.budget = budLoad();
   S.book = bookLoad();   // có sổ từ lần trước → mọi màn vẽ ngay, không đợi Google
   hideSplash();
   document.getElementById('s-setup').classList.add('hidden');
@@ -735,7 +771,7 @@ document.getElementById('split-note').textContent = OWNER+' bắt buộc · bấ
 // ============ NAV ============
 function go(name) {
   S.screen = name;
-  ['home','add','debts','stats'].forEach(s => {
+  ['home','add','debts','stats','budget'].forEach(s => {
     const el = document.getElementById('s-'+s);
     el.classList.toggle('hidden', s!==name);
     el.classList.toggle('active', s===name);
@@ -747,6 +783,7 @@ function go(name) {
   if(name==='home')  loadHome();
   if(name==='debts') loadDebts();
   if(name==='stats') loadStats();
+  if(name==='budget') loadBudget();
 }
 
 function showAdd(tab) { S.prevScreen=document.querySelector('.screen.active')?.id?.replace('s-','') || 'home'; go('add'); document.getElementById('nav').classList.add('hidden'); switchTab(tab); }
@@ -804,6 +841,7 @@ function redrawCurrent() {
   if (S.screen === 'home')  drawHome();
   if (S.screen === 'debts') drawDebts();
   if (S.screen === 'stats') drawStats();
+  if (S.screen === 'budget') drawBudget();
   setFresh();
 }
 
@@ -1137,6 +1175,298 @@ function renderDebts() {
   }
 
   document.getElementById('debt-list').innerHTML = html;
+}
+
+// ============ DỰ TOÁN (01/01/2027) ============
+// Dự toán = tab du_toan trên Sheet; máy giữ một bản để mở là thấy ngay, như sổ giao dịch.
+// Thực chi/thực thu KHÔNG lưu ở đây, luôn tính lại từ sổ nên không thể lệch với Lịch sử/Thống kê.
+// Tháng viết 'yyyy-MM' để so sánh lớn/nhỏ bằng chữ. Nhóm: c = Cá nhân (chi), t = Thu nhập.
+const BUD_KEY = 'ct_budget';
+const BUD_HISTORY = 6;    // điền sẵn theo trung bình bao nhiêu tháng
+const BUD_AHEAD   = 6;    // bảng tồn: tháng này + 5 tháng tới
+const BUD_TYPES = { 'Cá nhân': 'c', 'Thu nhập': 't' };
+let _budPushing = null;
+
+function budLoad() {
+  try { const b = JSON.parse(localStorage.getItem(BUD_KEY) || 'null'); if (b && b.months && b.dirty) return b; } catch(e) {}
+  return { months: {}, dirty: {}, ver: 0 };
+}
+function budSave() { try { localStorage.setItem(BUD_KEY, JSON.stringify(S.budget)); } catch(e) {} }
+
+function budNowKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
+function budAddMonth(key, n) {
+  const t = (+key.slice(0,4)) * 12 + (+key.slice(5,7)) - 1 + n;
+  return Math.floor(t/12) + '-' + String(t%12 + 1).padStart(2,'0');
+}
+const budRowKey = r => r.date.slice(6,10) + '-' + r.date.slice(3,5);
+const budLabel  = key => 'Tháng ' + (+key.slice(5,7)) + '/' + key.slice(0,4);
+const budSum    = o => Object.values(o).reduce((a, x) => a + x, 0);
+function budFirstKey(rows, nowKey) {
+  return rows.reduce((min, r) => { const k = budRowKey(r); return /^\d{4}-\d{2}$/.test(k) && k < min ? k : min; }, nowKey);
+}
+
+// Thực chi / thực thu của 1 tháng theo hạng mục. Tên '' = khoản chưa chọn hạng mục.
+function budActual(rows, key) {
+  const out = { c: {}, t: {} };
+  rows.forEach(r => {
+    const g = BUD_TYPES[r.category];
+    if (!g || budRowKey(r) !== key) return;
+    out[g][r.subcategory] = (out[g][r.subcategory] || 0) + r.amount;
+  });
+  return out;
+}
+
+// SỐ ĐIỀN SẴN = tổng của tối đa 6 tháng TRỌN gần nhất ÷ số tháng đó, làm tròn 10.000đ.
+// Tháng đang chạy dở không tính vào. Khoản hiếm (có ở chưa tới nửa số tháng, như một lần trả nợ
+// lớn) thì để 0 và ghi chú cho người dùng tự điền — chia đều nó ra các tháng là số sai.
+function budSuggest(rows, key, nowKey) {
+  const end = key < nowKey ? key : nowKey, first = budFirstKey(rows, nowKey);
+  const months = [];
+  for (let i = 1; i <= BUD_HISTORY; i++) { const k = budAddMonth(end, -i); if (k >= first) months.push(k); }
+  const out = { n: months.length, c: {}, t: {} };
+  months.forEach(k => {
+    const a = budActual(rows, k);
+    ['c','t'].forEach(g => Object.keys(a[g]).forEach(name => {
+      if (!name) return;
+      const x = out[g][name] || (out[g][name] = { total: 0, count: 0, value: 0 });
+      x.total += a[g][name];
+      if (a[g][name] > 0) x.count++;
+    }));
+  });
+  ['c','t'].forEach(g => Object.values(out[g]).forEach(x => {
+    x.rare  = x.count * 2 < out.n;
+    x.value = x.rare ? 0 : Math.max(0, Math.round(x.total / out.n / 10000) * 10000);
+  }));
+  return out;
+}
+
+// Dự toán của 1 tháng: đã lập thì lấy số đã lập, chưa thì tạm lấy số điền sẵn.
+function budPlan(rows, key, nowKey) {
+  const saved = S.budget.months[key];
+  if (saved) return { saved: true, c: saved.c, t: saved.t };
+  const sg = budSuggest(rows, key, nowKey), val = o => Object.fromEntries(Object.keys(o).map(n => [n, o[n].value]));
+  return { saved: false, n: sg.n, c: val(sg.c), t: val(sg.t) };
+}
+
+// Phần CÒN LẠI của dự toán = dự toán − đã thực hiện, từng hạng mục; vượt rồi thì còn 0
+// (phần vượt đã nằm trong số dư, không trừ lần nữa).
+function budRemain(plan, actual) {
+  return Object.keys(plan).reduce((a, n) => a + Math.max(0, plan[n] - Math.max(0, actual[n] || 0)), 0);
+}
+
+// DỰ KIẾN TỒN cuối tháng = tồn trước đó + còn phải thu − còn phải chi.
+// Tháng này bắt đầu từ Số dư khả dụng trên trang chủ; tháng sau nối tiếp tồn tháng trước.
+// Tiền đang cho mượn đã bị trừ trong số dư khả dụng và KHÔNG giả định là sẽ thu về.
+function budForecast(rows, cfg, nowKey, toKey) {
+  const out = []; let bal = localBalance(rows, cfg).balance;
+  for (let k = nowKey; k <= toKey; k = budAddMonth(k, 1)) {
+    const plan = budPlan(rows, k, nowKey), act = budActual(rows, k);
+    const thu = budRemain(plan.t, act.t), chi = budRemain(plan.c, act.c), start = bal;
+    bal = bal + thu - chi;
+    out.push({ key: k, start, thu, chi, end: bal, saved: plan.saved });
+  }
+  return out;
+}
+
+// ---- Lưu / đồng bộ ----
+// Sửa xong là vào máy ngay và đánh dấu "chưa lên Sheet"; gửi ở nền. saveBudget thay trọn tháng nên
+// gửi lại không sinh dòng trùng — khác hẳn lệnh ghi giao dịch.
+function budPush() {
+  if (_budPushing) return _budPushing;
+  S.budErr = '';
+  const p = (async () => {
+    for (let k; (k = Object.keys(S.budget.dirty)[0]); ) {
+      const ver = S.budget.dirty[k], m = S.budget.months[k];
+      const items = ['c','t'].flatMap(g => Object.keys(m[g]).map(n => [g, n, m[g][n]]));
+      await api({ action: 'saveBudget', month: k, items: JSON.stringify(items) });
+      if (S.budget.dirty[k] === ver) delete S.budget.dirty[k];   // sửa tiếp trong lúc gửi → vòng sau gửi lại
+      budSave();
+    }
+  })().catch(e => { S.budErr = budErrText(e); throw e; })
+      .finally(() => { _budPushing = null; if (S.screen === 'budget') drawBudget(); });
+  _budPushing = p;
+  if (S.screen === 'budget') drawBudget();
+  return p;
+}
+function budErrText(e) {
+  return /Unknown action/i.test(e.message) ? 'Apps Script đang là bản cũ, cần dán lại Code.gs' : (e.message || 'lỗi mạng');
+}
+
+async function budSync() {
+  try {
+    if (Object.keys(S.budget.dirty).length) await budPush();
+    const ver = S.budget.ver;
+    const d = await api({ action: 'getBudget' });
+    if (S.budget.ver !== ver) return;   // vừa sửa trong lúc tải → bản tải về đã cũ
+    const months = {};
+    d.budget.forEach(x => {
+      const g = BUD_TYPES[x.type]; if (!g) return;
+      const m = months[x.month] || (months[x.month] = { c: {}, t: {} });
+      m[g][x.name] = (m[g][x.name] || 0) + x.amount;
+    });
+    S.budget.months = months; S.budErr = '';
+    budSave();
+  } catch(e) { S.budErr = budErrText(e); }
+  if (S.screen === 'budget') drawBudget();
+}
+
+function loadBudget() {
+  S.budKey = budNowKey();
+  if (S.book) drawBudget();
+  const book = syncBook().catch(() => {
+    if (!S.book) document.getElementById('budget-content').innerHTML = '<div class="glass rounded-2xl p-5 text-gray-400 text-sm">Không tải được sổ. Đóng mở lại app để thử lại.</div>';
+  });
+  return Promise.all([book, budSync()]);
+}
+function budMove(n) { budOpen(budAddMonth(S.budKey, n)); }
+function budOpen(key) { S.budKey = key; drawBudget(); document.getElementById('s-budget').scrollTop = 0; }
+
+// ---- Vẽ ----
+const budSigned = n => (n < 0 ? '−' : '') + fmt(n);
+function budSection(title, g, plan, act, isPlan) {
+  const names = [...new Set([...Object.keys(plan), ...Object.keys(act)])].filter(n => plan[n] || act[n])
+    .sort((a, b) => (plan[b]||0) - (plan[a]||0) || (act[b]||0) - (act[a]||0));
+  const list = g === 'c' ? HM_CA_NHAN : HM_THU, done = g === 'c' ? 'Đã chi' : 'Đã thu';
+  let html = `<div class="glass rounded-2xl p-4 mb-4">
+    <div class="flex justify-between items-baseline mb-3"><p class="text-white font-semibold">${title}</p>
+    <p class="text-gray-400 text-xs">${budSigned(budSum(act))}${isPlan ? ' / ' + fmt(budSum(plan)) : ''}</p></div>`;
+  if (!names.length) html += '<p class="text-gray-500 text-sm">Chưa có khoản nào</p>';
+  names.forEach(n => {
+    if (!n) {   // không có dự toán để so; việc cần làm là chọn hạng mục, không phải "chi vượt"
+      html += `<div class="mb-3" style="cursor:pointer" onclick="go('stats')"><div class="flex justify-between gap-2"><p class="text-amber-400 text-sm font-medium">Chưa chọn hạng mục</p>
+        <p class="text-amber-400 text-sm font-semibold whitespace-nowrap">${budSigned(act[n])}</p></div><p class="text-gray-500 text-xs mt-1">Vào Thống kê, mục Cần xem lại để chọn</p></div>`;
+      return;
+    }
+    const p = plan[n] || 0, a = act[n] || 0, left = p - a;
+    const over = isPlan && g === 'c' && left < 0;
+    const pct = p > 0 ? Math.min(100, Math.max(0, a / p * 100)) : (a > 0 ? 100 : 0);
+    const note = !isPlan ? '' : g === 'c' ? (over ? 'Vượt ' : 'Còn ') + fmt(left)
+                       : left > 0 ? 'Chờ ' + fmt(left) : left < 0 ? 'Dư ' + fmt(left) : 'Đủ';
+    const color = over ? '#FB6B7C' : g === 't' ? '#2FD49B' : '#A48BFF';
+    html += `<div class="mb-3">
+      <div class="flex justify-between items-baseline gap-2 mb-1">
+        <p class="text-gray-200 text-sm font-medium truncate min-w-0">${esc(statEmoji(n, list) + ' ' + n)}</p>
+        <p class="text-sm font-semibold whitespace-nowrap" style="color:${over ? '#FB6B7C' : '#fff'}">${isPlan ? note : budSigned(a)}</p>
+      </div>
+      ${isPlan ? `<div class="prog-bg overflow-hidden"><div class="prog-fill" style="width:${pct}%;background:${color}"></div></div>
+      <p class="text-gray-500 text-xs mt-1">${done} ${budSigned(a)} / ${fmt(p)}</p>` : ''}
+    </div>`;
+  });
+  return html + '</div>';
+}
+
+function drawBudget() {
+  const rows = S.book && S.book.rows;
+  if (!rows) return;
+  const now = budNowKey(), key = S.budKey || (S.budKey = now), past = key < now;
+  const plan = budPlan(rows, key, now), act = budActual(rows, key);
+  const isPlan = plan.saved || !past;   // tháng cũ không lập dự toán → chỉ hiện thực chi, không bịa số so sánh
+  document.getElementById('bud-month').textContent = budLabel(key);
+  document.getElementById('bud-prev').disabled = key <= budFirstKey(rows, now);
+  document.getElementById('bud-next').disabled = key >= budAddMonth(now, 12);
+
+  // Thẻ đầu màn
+  let html = '<div class="rounded-3xl grad-purple mb-3" style="padding:20px">';
+  const label = t => `<p class="text-xs font-bold" style="color:#c7d2fe">${t}</p>`;
+  if (past) {
+    const pc = budSum(plan.c), ac = budSum(act.c);
+    html += label('Đã chi') + `<p class="text-white font-extrabold" style="font-size:2rem">${budSigned(ac)}</p>
+      <p class="text-sm" style="color:#c7d2fe">${!plan.saved ? 'Tháng này không lập dự toán' : ac > pc ? 'Vượt dự toán ' + fmt(ac - pc) : 'Dưới dự toán ' + fmt(pc - ac)}</p>`;
+  } else {
+    const f = S.cfg ? budForecast(rows, S.cfg, now, key).pop() : null;
+    html += `<div class="flex justify-between items-center">${label('Dự kiến tồn cuối tháng')}
+      <button id="bud-eye" onclick="toggleMoney()" class="text-xs font-bold px-3 py-1.5 rounded-full" style="background:rgba(255,255,255,0.16);color:#fff;border:0;cursor:pointer">${S.moneyShown ? 'Che số' : 'Hiện số'}</button></div>
+      <p id="bud-end" class="text-white font-extrabold money" style="font-size:2rem;font-variant-numeric:tabular-nums">${f ? budSigned(f.end) : '---'}</p>`;
+    const line = (t, v, cls) => `<div class="flex justify-between text-sm mt-1" style="color:#c7d2fe"><span>${t}</span><span class="${cls||''}" style="color:#fff;font-weight:600">${v}</span></div>`;
+    if (f) html += line(key === now ? 'Khả dụng bây giờ' : 'Tồn tháng trước', budSigned(f.start), 'money')
+      + line(key === now ? 'Còn phải thu' : 'Thu', '+' + fmt(f.thu)) + line(key === now ? 'Còn được chi' : 'Chi', '−' + fmt(f.chi));
+  }
+  html += '</div>';
+
+  // Trạng thái + nút lập/sửa
+  const dirty = Object.keys(S.budget.dirty).length;
+  const st = _budPushing ? ['Đang lưu lên Sheet…', '#9ca3af']
+    : S.budErr ? [(dirty ? 'Dự toán mới lưu trên máy này, chưa lên Sheet: ' : 'Chưa tải được dự toán từ Sheet: ') + S.budErr, '#fbbf24'] : null;
+  if (st) html += `<div class="flex items-center justify-between gap-2 mb-3 px-1"><p class="text-xs" style="color:${st[1]}">${esc(st[0])}</p>
+    ${_budPushing ? '' : '<button onclick="budSync()" class="text-xs font-bold text-indigo-300 bg-transparent border-0 whitespace-nowrap" style="cursor:pointer;padding:8px">Thử lại</button>'}</div>`;
+  if (!past) {
+    if (!plan.saved) html += `<p class="text-gray-400 text-xs mb-2 px-1">${plan.n ? 'Chưa lập dự toán. Đang tạm tính theo trung bình ' + plan.n + ' tháng gần nhất.' : 'Chưa lập dự toán, sổ chưa có tháng trọn nào để lấy trung bình.'}</p>`;
+    html += `<button class="btn mb-4 ${plan.saved ? '' : 'grad-btn'}" style="padding:13px;${plan.saved ? 'background:rgba(255,255,255,0.08)' : ''}" onclick="openBudgetEdit()">${plan.saved ? 'Sửa dự toán' : 'Lập dự toán'} tháng ${+key.slice(5,7)}</button>`;
+  }
+
+  html += budSection('Chi', 'c', isPlan ? plan.c : {}, act.c, isPlan);
+  html += budSection('Thu', 't', isPlan ? plan.t : {}, act.t, isPlan);
+
+  // Tồn mấy tháng tới
+  if (!past && S.cfg) {
+    html += '<div class="glass rounded-2xl p-4 mb-4"><p class="text-white font-semibold mb-2">Dự kiến tồn mấy tháng tới</p>';
+    budForecast(rows, S.cfg, now, budAddMonth(now, BUD_AHEAD - 1)).forEach(x => {
+      html += `<div class="flex justify-between items-center gap-2 py-2" style="border-top:1px solid rgba(255,255,255,0.06);cursor:pointer" onclick="budOpen('${x.key}')">
+        <div class="min-w-0"><p class="text-sm font-medium" style="color:${x.key === key ? '#A48BFF' : '#e5e7eb'}">${budLabel(x.key)} <span class="text-gray-500 text-xs font-normal">${x.saved ? 'đã lập' : 'tạm tính'}</span></p>
+        <p class="text-gray-500 text-xs">${x.key === now ? 'Còn thu' : 'Thu'} ${fmt(x.thu)} · ${x.key === now ? 'còn chi' : 'chi'} ${fmt(x.chi)}</p></div>
+        <p class="money text-sm font-bold whitespace-nowrap" style="color:${x.end < 0 ? '#FB6B7C' : '#fff'}">${budSigned(x.end)}</p></div>`;
+    });
+    const pend = localBalance(rows, S.cfg).pending;
+    if (pend) html += `<p class="text-gray-500 text-xs mt-1">${pend > 0 ? 'Chưa cộng ' + fmt(pend) + ' người khác đang nợ bạn.' : 'Chưa trừ ' + fmt(pend) + ' bạn đang nợ người khác.'}</p>`;
+    html += '</div>';
+  }
+  document.getElementById('budget-content').innerHTML = html;
+}
+
+// ---- Bảng sửa ---- (nằm trong tấm trượt riêng nên đồng bộ nền vẽ lại màn không xóa số đang gõ)
+function openBudgetEdit() {
+  const key = S.budKey, now = budNowKey(), sg = budSuggest(S.book.rows, key, now), plan = budPlan(S.book.rows, key, now);
+  const mk = (g, list) => [...new Set([...list.map(h => h.name), ...Object.keys(sg[g]), ...Object.keys(plan[g])])].map(name => {
+    const x = sg[g][name];
+    const hint = !x || !x.count ? '' : x.rare ? `Không đều: ${x.count}/${sg.n} tháng có, tổng ${fmt(x.total)}` : `Trung bình ${fmt(Math.round(x.total / sg.n))}`;
+    return { g, name, hint, emoji: statEmoji(name, list), value: plan[g][name] || 0, avg: x ? x.value : 0 };
+  });
+  S.budEdit = { key, items: [...mk('c', HM_CA_NHAN), ...mk('t', HM_THU)] };
+  document.getElementById('bud-title').textContent = 'Dự toán ' + budLabel(key).toLowerCase();
+  const prev = budAddMonth(key, -1), btn = (fn, t) => `<button onclick="${fn}" class="chip chip-off" style="font-family:inherit">${t}</button>`;
+  document.getElementById('bud-fill').innerHTML = btn("budFill('avg')", 'Lấy trung bình')
+    + (S.budget.months[prev] ? btn("budFill('prev')", 'Như tháng ' + (+prev.slice(5,7))) : '');
+  budDrawEdit();
+  openBs('bs-budget');
+}
+function budFill(from) {
+  const prev = S.budget.months[budAddMonth(S.budEdit.key, -1)];
+  S.budEdit.items.forEach(x => { x.value = from === 'avg' ? x.avg : (prev[x.g][x.name] || 0); });
+  budDrawEdit();
+}
+// Ô nhập tính bằng NGHÌN đồng: gõ 3000 = 3.000.000đ (đuôi .000 in sẵn cạnh ô)
+function budDrawEdit() {
+  let g = '', html = '';
+  S.budEdit.items.forEach((x, i) => {
+    if (x.g !== g) { g = x.g; html += `<p class="text-xs font-bold mb-2 ${i ? 'mt-4' : ''}" style="color:${g === 'c' ? '#FB6B7C' : '#2FD49B'}">${g === 'c' ? 'Chi' : 'Thu'}</p>`; }
+    html += `<div class="flex items-center gap-2 mb-2"><div class="flex-1 min-w-0"><p class="text-gray-200 text-sm">${esc(x.emoji + ' ' + x.name)}</p>
+      ${x.hint ? `<p class="text-gray-500 text-xs">${x.hint}</p>` : ''}</div>
+      <div class="flex flex-shrink-0"><input class="bud-inp" inputmode="numeric" aria-label="${esc(x.name)}" placeholder="0" value="${x.value ? fmt(Math.round(x.value / 1000)) : ''}" oninput="budType(this,${i})" onfocus="this.select()"/><span class="bud-k">.000</span></div></div>`;
+  });
+  document.getElementById('bud-rows').innerHTML = html;
+  budDrawSum();
+}
+function budType(el, i) {
+  const n = parseInt(el.value.replace(/\D/g, '').slice(0, 9) || '0', 10);
+  el.value = n ? fmt(n) : '';
+  S.budEdit.items[i].value = n * 1000;
+  budDrawSum();
+}
+function budDrawSum() {
+  const sum = g => S.budEdit.items.filter(x => x.g === g).reduce((a, x) => a + x.value, 0);
+  const thu = sum('t'), chi = sum('c'), d = thu - chi;
+  document.getElementById('bud-sum').innerHTML = `<div class="flex justify-between text-gray-400"><span>Thu ${fmt(thu)} − Chi ${fmt(chi)}</span>
+    <span class="font-bold whitespace-nowrap" style="color:${d < 0 ? '#FB6B7C' : '#2FD49B'}">${d < 0 ? 'Thiếu ' : 'Dư '}${fmt(d)}</span></div>`;
+}
+function budSubmit() {
+  const m = { c: {}, t: {} };
+  S.budEdit.items.forEach(x => { m[x.g][x.name] = x.value; });
+  S.budget.months[S.budEdit.key] = m;
+  S.budget.dirty[S.budEdit.key] = ++S.budget.ver;
+  budSave();
+  closeBs('bs-budget');
+  drawBudget();
+  return budPush().then(() => showToast('Đã lưu dự toán ✓', 'ok'), () => showToast('Dự toán chưa lên Sheet, đang giữ trên máy này', 'err', 5000));
 }
 
 // ============ LOAD STATS ============
@@ -2174,6 +2504,11 @@ function setMoneyHidden(hide) {
   document.getElementById('eye-off').style.display = hide ? '' : 'none';
   document.getElementById('eye-on').style.display = hide ? 'none' : '';
   document.getElementById('money-eye').setAttribute('aria-label', hide ? 'Hiện số' : 'Che số');
+  // Màn Dự toán suy thẳng ra số dư → che/hiện chung một công tắc với trang chủ
+  document.getElementById('s-budget').classList.toggle('money-hidden', hide);
+  S.moneyShown = !hide;
+  const be = document.getElementById('bud-eye');
+  if (be) be.textContent = hide ? 'Hiện số' : 'Che số';
 }
 function toggleMoney() {
   setMoneyHidden(!document.getElementById('money-wrap').classList.contains('money-hidden'));
