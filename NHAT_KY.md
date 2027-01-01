@@ -12,6 +12,24 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Đối soát: nút ghi bù + nhắc lần cuối (v73)
+
+**Vấn đề:** màn Đối soát đã báo lệch nhưng Khoa vẫn phải tự tính rồi tự ghi khoản "ko rõ".
+
+**Quyết định:** thiếu tiền thì có nút "Ghi bù <số lệch>", ghi vào Không xác định với chi tiết "ghi bù đối soát". Dư tiền chỉ
+báo, vì thường là quên ghi thu hoặc có người trả nợ chưa tick, bù bừa sẽ che lỗi công nợ. Thẻ số dư có dòng "Đối soát lần
+cuối", quá 7 ngày thì vàng. Code.gs không đổi.
+
+**Vì sao:** khoản bù nằm ở Không xác định nên tự vào mục "Cần xem lại", nhớ ra thì sửa. Ngày đối soát lấy từ khoản bù trong
+sổ và lần khớp (`ct_doisoat`, chỉ nhớ trên máy đó), nên lưu hỏng hay hoàn tác thì ngày tự lùi. Đang lưu khoản khác thì chưa
+so, tránh lệch giả; sổ đổi lúc đang mở thì tính lại và từ chối số cũ.
+
+**Kiểm:** Chromium 63/63 (`tests/reconcile.browser.js`) + 49/49 + 77/77 + 30/30, node 210/210; phá thử 9 chỗ đều bị bắt.
+
+**Bài học:** một kết quả có hai nguồn thì phải kiểm riêng từng nguồn, không thì nguồn này che nguồn kia hỏng.
+
+---
+
 ## 2027-01-01 (tối) — Nút ghi nhanh khoản hay ghi (v72)
 
 **Vấn đề:** đọc sổ thấy số khoản cá nhân giảm đều từ tháng 5 tới tháng 12 trong khi tiền ăn không giảm, cuối năm có

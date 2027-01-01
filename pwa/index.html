@@ -299,6 +299,7 @@
         <span class="text-sm" style="color:#c7d2fe">Tài sản thực</span>
         <span id="card-real" class="font-extrabold text-sm money" style="color:#fff">---</span>
       </div>
+      <p id="rec-last" class="text-xs" style="color:#c7d2fe;margin-top:8px"></p>
     </div>
   </div>
 
@@ -761,7 +762,7 @@ function doLogout(btn) {
 // không ai xóa, có bản ~140KB → chiếm chỗ của sổ trên máy. Chỉ giữ sổ + cache cấu hình.
 function cleanOldCache() {
   try {
-    const keep = k => k === BOOK_KEY || k === BUD_KEY || k === cacheKey({action:'getConfig'});
+    const keep = k => k === BOOK_KEY || k === BUD_KEY || k === REC_KEY || k === cacheKey({action:'getConfig'});
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
     keys.filter(k => k && k.indexOf('ct_') === 0 && !keep(k)).forEach(k => localStorage.removeItem(k));
@@ -1018,6 +1019,8 @@ function renderBalance(b) {
   const pending = b.pending || 0;   // + = họ nợ bạn (ròng), − = bạn nợ họ (ròng)
   const real = bal + pending;        // tài sản thực = khả dụng + công nợ ròng
   S.bookBalance = bal;
+  drawRecLast();
+  if (document.getElementById('bs-rec').classList.contains('open')) { recBook(); recCalc(); }   // sổ vừa đổi khi đang đối soát
   document.getElementById('card-total').textContent = (bal<0?'-':'')+fmt(bal);
 
   const barA = document.getElementById('bar-avail');
@@ -1042,13 +1045,46 @@ function renderBalance(b) {
 }
 
 // ============ RECONCILE (đối soát) ============
+// Lần đối soát cuối = ngày gần nhất trong hai thứ: lần sổ KHỚP tiền thật (nhớ trên máy này) và khoản ghi bù mới
+// nhất trong sổ. Lấy khoản bù từ sổ nên lưu hỏng hay hoàn tác thì ngày tự lùi lại, không phải gỡ tay.
+const REC_KEY = 'ct_doisoat', REC_DETAIL = 'ghi bù đối soát';
+function recLastKey() {
+  let k = ''; try { k = localStorage.getItem(REC_KEY) || ''; } catch(e) {}
+  ((S.book && S.book.rows) || []).forEach(r => { if (r.detail === REC_DETAIL && bookDateKey(r.date) > k) k = bookDateKey(r.date); });
+  return k;
+}
+function drawRecLast() {
+  const k = recLastKey(), el = document.getElementById('rec-last'), t = new Date();
+  const days = k ? Math.max(0, Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6,8))) / 864e5)) : null;
+  el.textContent = days === null ? 'Chưa đối soát lần nào' : 'Đối soát lần cuối: ' + (days === 0 ? 'hôm nay' : days === 1 ? 'hôm qua' : days + ' ngày trước');
+  el.style.color = days === null || days > 7 ? '#fcd34d' : '#c7d2fe';   // quá một tuần thì khó nhớ ra khoản quên
+}
+function recBook() { document.getElementById('rec-book').textContent = (S.bookBalance<0?'-':'')+fmt(S.bookBalance); }
+function recActual() {
+  return (parseInt(document.getElementById('rec-cash').value)||0) + (parseInt(document.getElementById('rec-bank').value)||0);
+}
+
+// Ghi phần thiếu vào sổ. `amt` là số đang hiện trên nút: sổ đổi giữa chừng thì số lệch khác → không ghi số cũ.
+function recFill(amt) {
+  if (S.pending.length || S.bookBalance - recActual() !== amt) { recCalc(); return; }
+  const sub = (HM_CA_NHAN.find(h => h.name === 'Không xác định') || { name: '' }).name;
+  closeBs('bs-rec');
+  return saveInBackground({ name:OWNER, category:'Cá nhân', subcategory:sub, detail:REC_DETAIL, amount:amt }, async () => {
+    const res = await api({ action:'addRow', name:OWNER, detail:REC_DETAIL, amount:amt, subcategory:sub });
+    S.lastRowIndex = res.rowIndex; S.lastRowCount = 1; S.lastRowTime = Date.now();
+    S.lastRowVerify = { name:OWNER, amount:amt };
+    return { firstRow: res.rowIndex, rows: [rowOfAdd(OWNER, REC_DETAIL, amt, res.subcategory || sub, false)] };
+  }, 'Đã ghi bù '+fmt(amt)+' ✓');
+}
+
 function openReconcile() {
   if(S.bookBalance===undefined) { showToast('Chưa tải được số dư','err'); return; }
-  document.getElementById('rec-book').textContent = (S.bookBalance<0?'-':'')+fmt(S.bookBalance);
+  recBook();
   document.getElementById('rec-cash').value='';
   document.getElementById('rec-bank').value='';
   document.getElementById('rec-result').classList.add('hidden');
   openBs('bs-rec');
+  syncBook().catch(() => {});   // so với sổ mới nhất (lỡ vừa sửa tay trong Sheet)
 }
 
 function recCalc() {
@@ -1056,16 +1092,25 @@ function recCalc() {
   const bankV = document.getElementById('rec-bank').value;
   const result = document.getElementById('rec-result');
   if(cashV==='' && bankV==='') { result.classList.add('hidden'); return; }
-  const actual = (parseInt(cashV)||0) + (parseInt(bankV)||0);
+  const actual = recActual();
   const diff = actual - S.bookBalance;
   result.classList.remove('hidden');
+  if (S.pending.length) {   // khoản vừa ghi chưa vào số dư → so lúc này là ra lệch giả
+    result.style.background='rgba(255,255,255,0.06)';
+    result.innerHTML = '<p class="text-gray-300 text-sm">Đang lưu khoản vừa ghi, xong sẽ so ngay…</p>';
+    return;
+  }
 
   if(diff === 0) {
     result.style.background='rgba(16,185,129,0.12)';
     result.innerHTML = `<p class="text-emerald-400 font-bold text-sm">✓ Sổ sách khớp thực tế</p><p class="text-gray-400 text-xs mt-1">Cộng thực tế: ${fmt(actual)} — không thiếu đồng nào 🎉</p>`;
+    try { localStorage.setItem(REC_KEY, bookDateKey(todayVN())); } catch(e) {}
+    drawRecLast();
   } else if(diff < 0) {
     result.style.background='rgba(239,68,68,0.12)';
-    result.innerHTML = `<p class="text-red-400 font-bold text-sm">⚠️ Lệch −${fmt(Math.abs(diff))}</p><p class="text-gray-400 text-xs mt-1">Thực tế (${fmt(actual)}) ÍT hơn sổ — có vẻ bạn quên ghi ~${fmt(Math.abs(diff))} chi tiêu</p>`;
+    result.innerHTML = `<p class="text-red-400 font-bold text-sm">⚠️ Lệch −${fmt(Math.abs(diff))}</p><p class="text-gray-400 text-xs mt-1">Thực tế (${fmt(actual)}) ÍT hơn sổ — có vẻ bạn quên ghi ~${fmt(Math.abs(diff))} chi tiêu</p>
+      <button class="btn grad-btn-purple" style="padding:12px;margin-top:12px" onclick="recFill(${-diff})">Ghi bù ${fmt(diff)}</button>
+      <p class="text-gray-500 text-xs mt-1">Nhớ ra khoản nào thì ghi khoản đó trước, rồi bù phần còn lại</p>`;
   } else {
     result.style.background='rgba(245,158,11,0.12)';
     result.innerHTML = `<p class="text-amber-400 font-bold text-sm">⚠️ Lệch +${fmt(diff)}</p><p class="text-gray-400 text-xs mt-1">Thực tế (${fmt(actual)}) NHIỀU hơn sổ — quên ghi thu nhập, hoặc ai trả nợ mà chưa tick Đã thu?</p>`;
@@ -2244,7 +2289,7 @@ function quickItems(rows, now) {
     const age = Math.round((now - new Date(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6,8))) / 864e5);
     if (!(age >= 0 && age <= 120)) return;
     const name = (r.detail || '').normalize('NFC').toLowerCase().trim().replace(/\s+(hqua|hôm qua)$/, '');
-    if (!name || name === 'chi tiêu') return;
+    if (!name || name === 'chi tiêu' || name === REC_DETAIL) return;
     const g = byName[name] = byName[name] || { name, n: 0, score: 0, subs: {}, amts: {} };
     const w = Math.pow(0.5, age / 45), a = g.amts[r.amount] = g.amts[r.amount] || { n: 0, score: 0 };
     g.n++; g.score += w; a.n++; a.score += w;
