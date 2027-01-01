@@ -1292,7 +1292,7 @@ function budPlan(rows, key, nowKey) {
 //   Tháng đã qua : số THỰC TẾ trong sổ.
 //   Tháng này trở đi: số KẾ HOẠCH, không trộn số đã chi. Hạng mục đã chi vượt thì tô đỏ, chi tiết ở tấm trượt tháng.
 // Tồn đầu: Khoa tự đặt ở tháng nào (m.d) thì bảng chạy từ số đó, không dính số dư ví.
-//   Chưa đặt thì tạm lấy số dư khả dụng trên trang chủ, cộng trừ tới/lui từng tháng.
+//   Chưa đặt thì nối từ sổ: số dư ban đầu + thu − chi. KHÔNG tính công nợ (ví = tồn này − tiền đang cho mượn).
 function budYearData(rows, cfg, year, nowKey) {
   const first = budFirstKey(rows, nowKey), last = year + '-12';
   const col = key => {
@@ -1309,8 +1309,9 @@ function budYearData(rows, cfg, year, nowKey) {
 
   if (cfg) {
     const startKey = bookDateKey(cfg.startDate).replace(/^(\d{4})(\d{2}).*$/, '$1-$2');
-    // Tồn đầu tháng này = khả dụng bây giờ, gỡ ra những gì đã thu/chi từ đầu tháng
-    let dau = localBalance(rows, cfg).balance;
+    // Tồn đầu tháng này = tồn bây giờ theo sổ, gỡ ra những gì đã thu/chi từ đầu tháng
+    const b = localBalance(rows, cfg);
+    let dau = b.balance + b.pending;
     rows.forEach(r => { const g = BUD_TYPES[r.category]; if (g && budRowKey(r) >= nowKey) dau += g === 'c' ? r.amount : -r.amount; });
     for (let k = nowKey, d = dau; k <= to; k = budAddMonth(k, 1)) { const x = cols[k]; x.dau = d; d = x.cuoi = d + x.thu - x.chi; }
     for (let k = budAddMonth(nowKey, -1), c = dau; k >= from && k >= first && k >= startKey; k = budAddMonth(k, -1)) { const x = cols[k]; x.cuoi = c; c = x.dau = c - x.thu + x.chi; }
@@ -1481,7 +1482,7 @@ function drawBudget() {
   const dirty = Object.keys(S.budget.dirty).length, tuVi = cols.some(x => x.key >= now && !x.rieng);
   const st = S.budErr ? [(dirty ? 'Mới lưu trên máy này, chưa lên Sheet: ' : 'Chưa tải được dự toán từ Sheet: ') + S.budErr, '#fbbf24']
     : dirty ? ['Đang lưu lên Sheet…', '#9ca3af']
-    : [tuVi ? 'Tồn đầu đang tạm lấy từ ví, bấm vào để tự đặt' : 'Bấm ô để sửa, bấm tên tháng xem chi tiết', '#6b7280'];
+    : [tuVi ? 'Tồn đầu đang nối từ sổ, bấm vào để tự đặt' : 'Bấm ô để sửa, bấm tên tháng xem chi tiết', '#6b7280'];
   const top = `<div class="flex items-center justify-between gap-2 px-1 mb-1" style="flex-shrink:0;min-height:30px"><p class="text-xs" style="color:${st[1]}">${esc(st[0])}</p>
     <div class="flex flex-shrink-0">${S.budErr && !_budPushing ? '<button onclick="budSync()" class="text-xs font-bold text-amber-400 bg-transparent border-0" style="cursor:pointer;padding:6px 8px">Thử lại</button>' : ''}
     ${S.budUndos.length ? '<button id="bud-undo" onclick="budUndo()" class="text-xs font-bold text-indigo-300 bg-transparent border-0 whitespace-nowrap" style="cursor:pointer;padding:6px 8px">Hoàn tác</button>' : ''}

@@ -12,6 +12,23 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Bỏ công nợ khỏi tồn của bảng dự toán (v71)
+
+**Vấn đề:** Khoa bảo tra lại toàn bộ số liệu app và Sheet. Sổ, số dư ví, công nợ, Thống kê, Dự toán khớp nhau; chỉ tồn các
+tháng cũ trong bảng dự toán thấp hơn đúng bằng tiền đang cho mượn, vì app trừ nợ hiện tại lùi về mọi tháng.
+
+**Quyết định:** tồn của bảng = số dư ban đầu + thu − chi, không tính công nợ. Ví = tồn này − tiền đang cho mượn.
+Code.gs không đổi.
+
+**Vì sao:** dự toán chỉ tổng hợp và lập kế hoạch năm; nợ hôm nay không liên quan tới tồn của nửa năm trước.
+
+**Kiểm:** node 203/203, Chromium 77/77 + 30/30; chạy trên sổ thật (chỉ đọc): tháng đầu bắt đầu đúng số dư ban đầu, cuối
+T12/2026 bằng ví cộng công nợ ròng.
+
+**Bài học:** đổi cách neo số thì so với bảng cũ của Khoa ở tháng ĐẦU, không chỉ tháng cuối.
+
+---
+
 ## 2027-01-01 (tối) — Dự toán tách khỏi số dư ví, tự đặt Tồn đầu (v70)
 
 **Vấn đề:** Khoa chỉ ra dự toán là kế hoạch riêng, lấy tồn từ số dư ví hiện tại là không hợp lý.

@@ -878,15 +878,16 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   const khop = (cols) => cols.every((x, i) => x.dau === undefined || (x.dau + x.thu - x.chi === x.cuoi && (!i || cols[i-1].cuoi === undefined || cols[i-1].cuoi === x.dau)));
   eq('17.2 số dư neo = backend', be({ action: 'getBalance' }).balance, DU);
   let n27 = nam(), n26 = nam(2026);
-  eq('17.2 tồn đầu T1 = khả dụng, gỡ lại 750k đã chi trong tháng', n27[0].dau, DU + 750000);
-  eq('17.2 tồn cuối T1 = tồn đầu + đúng số kế hoạch, không trộn số đã chi', n27[0].cuoi, DU + 750000 + 7500000);
+  const SO = DU + 300000;   // bảng dự toán không tính công nợ: ví + 300k đang cho mượn
+  eq('17.2 tồn đầu T1 = thu − chi theo sổ, gỡ lại 750k đã chi trong tháng', n27[0].dau, SO + 750000);
+  eq('17.2 tồn cuối T1 = tồn đầu + đúng số kế hoạch, không trộn số đã chi', n27[0].cuoi, SO + 750000 + 7500000);
   eq('17.2 T2, T12 nối tiếp trọn dự toán', [n27[1].cuoi, n27[11].cuoi], [n27[0].cuoi + 7500000, n27[0].cuoi + 11 * 7500000]);
   check('17.2 mọi cột: đầu + thu − chi = cuối, cuối = đầu tháng sau', khop(n27) && khop(n26) && n27.length === 12);
-  eq('17.2 năm cũ: T12/2026 nối vào T1/2027; tồn đầu T6 = số dư ban đầu − tiền đang cho mượn', [n26[11].cuoi, n26[5].dau], [n27[0].dau, 100000000 - 300000]);
+  eq('17.2 năm cũ: T12/2026 nối vào T1/2027; tồn đầu T6 = đúng số dư ban đầu', [n26[11].cuoi, n26[5].dau], [n27[0].dau, 100000000]);
   eq('17.2 tháng chưa có sổ để trống', [n26[0].kind, n26[0].dau === undefined], ['none', true]);
   const vuot = J("(() => { const b = S.budget; S.budget = { months: { '2027-01': { c: { 'Tiền ăn': 500000 }, t: {} } }, dirty: {}, ver: 0 }; const x = budYearData(S.book.rows, S.cfg, 2027, '2027-01')[0]; S.budget = b; return x; })()");
-  eq('17.2 chi vượt dự toán → vẫn hiện số kế hoạch, tô đỏ', [vuot.c['Tiền ăn'], vuot.over['Tiền ăn'], vuot.cuoi], [500000, true, DU + 750000 - 500000]);
-  check('17.3 bảng có đủ khối + báo tồn đang lấy từ ví', ['Tồn đầu tháng','Tổng thu','Tổng chi','Tồn cuối tháng','T12','Cả năm','tạm lấy từ ví'].every(t => man().includes(t)), man().slice(0, 300));
+  eq('17.2 chi vượt dự toán → vẫn hiện số kế hoạch, tô đỏ', [vuot.c['Tiền ăn'], vuot.over['Tiền ăn'], vuot.cuoi], [500000, true, SO + 750000 - 500000]);
+  check('17.3 bảng có đủ khối + báo tồn đang nối từ sổ', ['Tồn đầu tháng','Tổng thu','Tổng chi','Tồn cuối tháng','T12','Cả năm','đang nối từ sổ'].every(t => man().includes(t)), man().slice(0, 300));
 
   // Gõ thẳng vào ô
   const pick = (ten, key) => app.run(`budPick(S.budRows.findIndex(r => r.name === __in.ten), __in.key)`, { ten, key });
@@ -927,7 +928,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   pick(DAU, '2027-01'); go('5000'); app.run('budClose()');
   let tu = nam();
   eq('17.9 đặt tồn đầu T1 = 5tr, cả năm chạy từ đó', [tu[0].dau, tu[11].cuoi - goc[11].cuoi], [5000000, 5000000 - goc[0].dau]);
-  check('17.9 cột vẫn cộng khớp + hết dòng lấy từ ví', khop(tu) && !man().includes('tạm lấy từ ví'));
+  check('17.9 cột vẫn cộng khớp + hết dòng nối từ sổ', khop(tu) && !man().includes('đang nối từ sổ'));
   eq('17.9 năm cũ và năm sau: năm cũ giữ nguyên, năm sau nối tiếp', [nam(2026)[11].cuoi, nam(2028)[0].dau], [goc[0].dau, tu[11].cuoi]);
   eq('17.9 số dư ví đổi thì dự toán đứng yên', J("(() => { const c = S.cfg; S.cfg = Object.assign({}, c, { startBalance: 1, balance: 1 }); const x = budYearData(S.book.rows, S.cfg, 2027, '2027-01')[0].dau; S.cfg = c; return x; })()"), 5000000);
   await app.run('budPush()');

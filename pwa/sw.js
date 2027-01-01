@@ -1,4 +1,4 @@
-const CACHE = 'chi-tieu-v70';
+const CACHE = 'chi-tieu-v71';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', e => {
