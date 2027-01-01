@@ -874,54 +874,84 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
 
   // Tính tay: 100tr + 60tr lương − 90tr − 15tr ăn − 10,5tr nợ − 0,6tr − 0,7tr − 0,05tr − 0,3tr cho mượn
   const DU = 42850000;
-  const f = J("budForecast(S.book.rows, S.cfg, '2027-01', '2027-03')");
-  eq('17.2 tồn khởi điểm = số dư khả dụng trang chủ = backend', [f[0].start, be({ action: 'getBalance' }).balance], [DU, DU]);
-  eq('17.2 cuối tháng này = khả dụng + lương chưa về − phần ăn còn lại', f[0].end, DU + 10000000 - 1800000);
-  eq('17.2 tháng sau nối tiếp trọn dự toán', [f[1].end, f[2].end], [f[0].end + 7500000, f[0].end + 15000000]);
-  eq('17.2 chi vượt → phần còn lại 0, không thành số âm', app.run("budRemain({a:100,b:50}, {a:130,b:20})"), 30);
-  check('17.3 màn nói rõ đang tạm tính + có dòng chưa chọn hạng mục', man().includes('trung bình 6 tháng') && man().includes('Chưa chọn hạng mục'));
-  check('17.3 màn báo tiền đang cho mượn chưa cộng', man().includes('Chưa cộng 300.000'));
+  const nam = (y = 2027) => J(`budYearData(S.book.rows, S.cfg, ${y}, '2027-01')`);
+  const khop = (cols) => cols.every((x, i) => x.dau === undefined || (x.dau + x.thu - x.chi === x.cuoi && (!i || cols[i-1].cuoi === undefined || cols[i-1].cuoi === x.dau)));
+  eq('17.2 số dư neo = backend', be({ action: 'getBalance' }).balance, DU);
+  let n27 = nam(), n26 = nam(2026);
+  eq('17.2 tồn đầu T1 = khả dụng, gỡ lại 750k đã chi trong tháng', n27[0].dau, DU + 750000);
+  eq('17.2 tồn cuối T1 = khả dụng + lương chưa về − phần ăn còn lại', n27[0].cuoi, DU + 10000000 - 1800000);
+  eq('17.2 T2, T12 nối tiếp trọn dự toán', [n27[1].cuoi, n27[11].cuoi], [n27[0].cuoi + 7500000, n27[0].cuoi + 11 * 7500000]);
+  check('17.2 mọi cột: đầu + thu − chi = cuối, cuối = đầu tháng sau', khop(n27) && khop(n26) && n27.length === 12);
+  eq('17.2 năm cũ: T12/2026 nối vào T1/2027; tồn đầu T6 = số dư ban đầu − tiền đang cho mượn', [n26[11].cuoi, n26[5].dau], [n27[0].dau, 100000000 - 300000]);
+  eq('17.2 tháng chưa có sổ để trống', [n26[0].kind, n26[0].dau === undefined], ['none', true]);
+  const vuot = J("(() => { const b = S.budget; S.budget = { months: { '2027-01': { c: { 'Tiền ăn': 500000 }, t: {} } }, dirty: {}, ver: 0 }; const x = budYearData(S.book.rows, S.cfg, 2027, '2027-01')[0]; S.budget = b; return x; })()");
+  eq('17.2 chi vượt dự toán → tính số đã chi, tô đỏ, tồn không trừ hai lần', [vuot.c['Tiền ăn'], vuot.over['Tiền ăn'], vuot.cuoi], [700000, true, DU]);
+  check('17.3 bảng có đủ khối + dòng chưa chọn hạng mục + báo tiền cho mượn', ['Tồn đầu tháng','Tổng thu','Tổng chi','Tồn cuối tháng','T12','Cả năm','Chưa chọn hạng mục','chưa cộng 300'].every(t => man().includes(t)), man().slice(0, 300));
 
-  // Lưu: sửa Tiền ăn = 3.000.000
-  app.run('openBudgetEdit()');
-  const iAn = app.run("S.budEdit.items.findIndex(x => x.name === 'Tiền ăn')");
-  const o = app.run('budType(__in.el, __in.i); __in.el', { el: { value: '3000' }, i: iAn });
-  eq('17.4 gõ 3000 = 3.000.000đ', [o.value, app.run(`S.budEdit.items[${iAn}].value`)], ['3.000', 3000000]);
-  await app.run('budSubmit()');
-  const tab = () => be.budgetRows();
+  // Gõ thẳng vào ô
+  const pick = (ten, key) => app.run(`budPick(S.budRows.findIndex(r => r.name === __in.ten), __in.key)`, { ten, key });
+  const go = (chuoi) => [...chuoi].forEach(c => app.run('budKeyIn(__in)', c));
+  const tab = () => be.budgetRows() || [];
+  pick('Tiền ăn', '2027-01');
+  app.run('budClose()');
+  eq('17.4 bấm vào ô rồi thoát, không gõ → không sửa gì', [J('S.budget.months'), J('S.budget.dirty')], [{}, {}]);
+  pick('Tiền ăn', '2027-01'); go('3000');
+  eq('17.4 đang gõ thì chưa ghi', J('S.budget.months'), {});
+  app.run('budStep(1, 0)');
+  eq('17.4 Enter: ghi 3.000.000 và xuống ô dưới', [app.run("S.budget.months['2027-01'].c['Tiền ăn']"), app.run('S.budSel.name')], [3000000, 'Trả nợ']);
+  eq('17.4 cột tạm tính được chốt cùng lúc, lương giữ nguyên', app.run("S.budget.months['2027-01'].t['Lương']"), 10000000);
+  eq('17.4 tồn cả năm nhảy theo ngay', nam().map(x => x.cuoi), n27.map(x => x.cuoi - 500000));
+  go('9'); app.run('budKeyIn("back")'); app.run('budKeyIn("back")');
+  eq('17.4 xóa hết số đang gõ → 0, không NaN', app.run('S.budSel.buf'), '');
+  app.run('budClose(); ');
+  await app.run('budPush()');
   check('17.4 lên Sheet đúng dòng', tab().some(r => r[0] === '2027-01' && r[1] === 'Cá nhân' && r[2] === 'Tiền ăn' && r[3] === 3000000), tab());
   eq('17.4 lưu xong hết dấu "chưa lên Sheet"', J('S.budget.dirty'), {});
-  eq('17.4 tồn đổi theo dự toán mới', J("budForecast(S.book.rows, S.cfg, '2027-01', '2027-01')")[0].end, DU + 10000000 - 2300000);
-  check('17.4 tên hạng mục lạ không vỡ màn', !man().includes('<b>') && !app.els.get('bud-rows').innerHTML.includes('<b>'));
+  check('17.4 tên hạng mục lạ không vỡ bảng', !man().includes('<b>'));
 
-  // Tháng 2 + lưu lại tháng 1: không trùng, không mất tháng kia
-  const n1 = tab().length;
-  app.run("S.budKey = '2027-02'; openBudgetEdit(); budFill('prev')");
-  eq('17.5 chép như tháng trước', app.run(`S.budEdit.items[${iAn}].value`), 3000000);
-  await app.run('budSubmit()');
-  const n2 = tab().length;
+  // Điền tới tháng 12
+  pick('Trả nợ', '2027-10'); go('1500'); app.run('budFillYear(); budClose()');
+  eq('17.5 điền từ T10: đúng T10–T12, không lan sang tháng trước/năm sau',
+     [Object.keys(J('S.budget.months')).sort(), nam().map(x => x.c['Trả nợ'] || 0).slice(8), nam(2028)[0].c['Trả nợ']],
+     [['2027-01','2027-10','2027-11','2027-12'], [0, 1500000, 1500000, 1500000], 0]);
+  await app.run('budPush()');
+  eq('17.5 cả 3 tháng lên Sheet', tab().filter(r => r[2] === 'Trả nợ' && r[3] === 1500000).map(r => r[0]), ['2027-10','2027-11','2027-12']);
+  const n2 = tab().filter(r => r[0] !== '2027-01').length;
   be({ action: 'saveBudget', month: '2027-01', items: JSON.stringify([['c','Tiền ăn',1000000]]) });
-  eq('17.5 lưu lại tháng 1 thay trọn tháng 1, tháng 2 còn nguyên',
-     [tab().filter(r => r[0] === '2027-01').length, tab().filter(r => r[0] === '2027-02').length, tab().length], [1, n2 - n1, n2 - n1 + 2]);
+  eq('17.5 lưu lại tháng 1 thay trọn tháng 1, tháng khác còn nguyên', [tab().filter(r => r[0] === '2027-01').length, tab().length], [1, n2 + 1]);   // n2 đã gồm dòng tiêu đề
   await app.run('budSync()');
   eq('17.5 máy nhận số sửa từ Sheet', J("S.budget.months['2027-01']"), { c: { 'Tiền ăn': 1000000 }, t: {} });
 
-  // Mất mạng → giữ trên máy, tải lại app vẫn còn, có mạng thì tự lên
+  // Đi giữa các ô
+  pick('Tiền ăn', '2027-01'); app.run('budStep(0, -1)');
+  eq('17.6 không lùi được vào tháng đã qua', app.run('S.budSel.key'), '2027-01');
+  pick('Lương', '2027-12'); app.run('budStep(0, 1)');
+  eq('17.6 không chạy quá tháng 12', app.run('S.budSel.key'), '2027-12');
+  app.run("budPick(S.budRows.map(r => !!r.name).lastIndexOf(true), '2027-03'); budStep(1, 0)");
+  eq('17.6 hết cột → đầu cột tháng sau, bỏ qua dòng chưa chọn hạng mục', [app.run('S.budSel.key'), app.run('S.budSel.name')], ['2027-04', 'Lương']);
+
+  // Đồng bộ nền về trong lúc đang gõ → không mất số đang gõ
+  pick('Tiền ăn', '2027-04'); go('27');
+  await app.run('budSync()');
+  eq('17.6 đồng bộ nền không xóa số đang gõ', app.run('S.budSel.buf'), '27');
+  app.run('budClose()');
+
+  // Mất mạng → giữ trên máy, mở lại app vẫn còn, có mạng thì tự lên
   app.net.offline = true;
-  app.run("S.budKey = '2027-03'; openBudgetEdit(); S.budEdit.items[0].value = 7000000");
-  await app.run('budSubmit()');
-  check('17.6 mất mạng → màn nói chưa lên Sheet', man().includes('chưa lên Sheet') && man().includes('Thử lại'));
+  pick('Tiền ăn', '2027-03'); go('7000'); app.run('budClose()');
+  await app.run('budPush().catch(() => {})');
+  check('17.7 mất mạng → màn nói chưa lên Sheet', man().includes('chưa lên Sheet') && man().includes('Thử lại'));
   app.run('cleanOldCache(); S.budget = budLoad()');
-  eq('17.6 mở lại app vẫn còn số', app.run("S.budget.months['2027-03'].c[S.budEdit.items[0].name]"), 7000000);
+  eq('17.7 mở lại app vẫn còn số', app.run("S.budget.months['2027-03'].c['Tiền ăn']"), 7000000);
   app.net.offline = false;
   await app.run('budSync()');
-  check('17.6 có mạng → tự lên Sheet, hết cảnh báo', tab().some(r => r[0] === '2027-03' && r[3] === 7000000) && !man().includes('Thử lại'));
+  check('17.7 có mạng → tự lên Sheet, hết cảnh báo', tab().some(r => r[0] === '2027-03' && r[3] === 7000000) && !man().includes('Thử lại'));
 
   // Backend cũ chưa dán Code.gs mới
   const cu = makeApp((p) => /Budget$/.test(p.action) ? { success: false, error: 'Unknown action: ' + p.action } : be(p));
   cu.run(HOM_NAY); cu.run('applyConfig(__in)', be({ action: 'getConfig' })); cu.run("S.screen = 'budget'");
   await cu.run('loadBudget()');
-  check('17.7 Apps Script bản cũ → nói đúng việc cần làm, màn vẫn tính được', cu.els.get('budget-content').innerHTML.includes('dán lại Code.gs') && cu.els.get('budget-content').innerHTML.includes('Dự kiến tồn'));
+  check('17.8 Apps Script bản cũ → nói đúng việc cần làm, bảng vẫn tính được', cu.els.get('budget-content').innerHTML.includes('dán lại Code.gs') && cu.els.get('budget-content').innerHTML.includes('Tồn cuối tháng'));
 
   // Backend từ chối dữ liệu hỏng
   const xau = [{ month: '2027-13', items: '[["c","A",1]]' }, { month: '2027-01', items: '[]' }, { month: '2027-01', items: '[["x","A",1]]' }, { month: '2027-01', items: '[["c","A",-5]]' }, { month: '2027-01', items: '[["c","A","abc"]]' }];
@@ -930,10 +960,11 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   eq('17.8 từ chối thì tab giữ nguyên', JSON.stringify(tab()), t0);
   eq('17.9 SỔ GIAO DỊCH không đổi một ô nào sau mọi thao tác dự toán', JSON.stringify(so), soTruoc);
 
-  // Tháng đã qua
-  app.run("budOpen('2026-11')");
-  check('17.10 tháng cũ không lập → chỉ hiện thực chi, không bịa dự toán', man().includes('không lập dự toán') && !man().includes('Còn ') && !man().includes('Vượt'));
-  check('17.10 HTML sạch NaN/undefined', !/NaN|undefined|Infinity/.test(man()));
+  app.run("budDetail('2026-11')");
+  const ct = app.els.get('bud-rows').innerHTML;
+  check('17.10 tháng cũ không lập → chỉ thực chi, không bịa dự toán', ct.includes('không lập dự toán') && !ct.includes('Còn ') && !ct.includes('Vượt'), ct.slice(0, 200));
+  app.run('budMove(-1)');
+  check('17.10 bảng năm cũ sạch NaN/undefined, không có ô sửa', !/NaN|undefined|Infinity|budPick/.test(man()));
   const dai = app.net.calls.filter(c => c.action === 'saveBudget').map(c => new URLSearchParams(c).toString().length);
   check('17.11 lệnh lưu đủ ngắn để đi bằng GET (< 6000 ký tự)', Math.max(...dai) < 6000, dai);
   await sleep();

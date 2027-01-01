@@ -12,6 +12,32 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Dự toán đổi thành BẢNG CẢ NĂM (v68)
+
+**Vấn đề:** bản v67 vừa deploy, Khoa chê hai điều: khó điền nhanh (mở tấm trượt, cuộn 16 ô, bấm Lưu) và chỉ
+nhìn được 1 tháng, trong khi dự toán của Khoa là nhìn cả năm như trên Sheet.
+
+**Quyết định:** thay hẳn bằng bảng 12 tháng: tồn đầu, thu, chi, tồn cuối, cột cả năm; hàng tháng + cột tên + hàng
+tồn cuối đứng yên khi cuộn. Gõ thẳng vào ô, không có nút Lưu. Máy tính: Enter/Tab/mũi tên/Esc như Sheet.
+Điện thoại: bàn phím số riêng. Nút "Điền tới tháng 12" thay cho kéo ô. Bấm tên tháng mở chi tiết đã chi/còn lại.
+
+**Vì sao:**
+- Tháng đã qua là thực tế, tháng này trở đi là dự toán. Ô tháng này mà đã chi vượt thì hiện số đã chi, tô đỏ, để
+  cột nào cũng cộng đúng: đầu + thu − chi = cuối.
+- Neo ở số dư khả dụng hiện tại rồi tính lui/tới, nên không cần lưu tồn từng tháng. Tiền đang cho mượn được trừ
+  ở mọi cột, ghi một dòng trên bảng.
+- Cột "tạm tính" (chữ nghiêng) là trung bình; sửa một ô thì cả cột đó chốt theo số đang thấy.
+- Số tồn hiện sẵn khi vào màn (v67 che sẵn là vướng), rời app thì che lại.
+- Ngừng gõ 1,5 giây mới gửi. Code.gs KHÔNG đổi so với v67.
+
+**Kiểm:** node 189/189; Chromium 49/49 ở 320, 393, 1366 + 30/30 màn Thống kê. Ảnh chụp bắt được nút đổi năm bị bóp dẹp mà bộ thử
+bỏ sót → đã thêm phép đo. Chưa chạy trên điện thoại và Apps Script thật.
+
+**Bài học:** Khoa đưa ảnh bảng năm ngay từ đầu mà vẫn bị cắt thành màn từng tháng cho "hợp điện thoại". Thay một thứ
+đang dùng thì giữ cách nhìn cũ trước, rồi mới thêm cái hay; và cho xem mẫu trước khi làm.
+
+---
+
 ## 2027-01-01 — Màn Dự toán: điền sẵn, theo dõi, dự kiến tồn (v67)
 
 **Vấn đề:** Khoa lập dự toán bằng tab `quan_ly_tai_chinh` trên Sheet, app không có. Bảng đó lệch ở 3 chỗ:
