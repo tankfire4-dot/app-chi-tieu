@@ -69,6 +69,12 @@
     .text-expense{color:#FB6B7C}
     .text-income{color:#2FD49B}
     .text-accent{color:#A48BFF}
+    .qk{min-width:0;height:54px;padding:0 6px;border-radius:14px;border:1px solid rgba(138,91,255,.35);background:rgba(109,74,255,.16);font-family:inherit;cursor:pointer;text-align:center;touch-action:manipulation}
+    .qk:active{transform:scale(.95);background:rgba(109,74,255,.4)}
+    .qk span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d1d5db;font-size:12px}
+    .qk b{display:block;color:#fff;font-size:15px;font-weight:700;line-height:1.3}
+    .qk.qk-go{background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.25)}
+    .qk.qk-go b{color:#9ca3af;font-size:12px;font-weight:600;line-height:1.6}
     .btn{width:100%;padding:16px;border-radius:18px;font-weight:700;font-size:15px;color:white;transition:transform .1s,opacity .1s;cursor:pointer;border:none;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
     .btn:active{transform:scale(0.97);opacity:.88}
     .btn:disabled{opacity:.5;pointer-events:none}
@@ -347,6 +353,7 @@
 
   <!-- TAB 0 -->
   <div id="tpanel0" style="overflow-y:auto;max-height:calc(100dvh - 170px);padding:0 16px">
+    <div id="quick0" class="hidden mb-4"></div>
     <div class="flex gap-1 glass rounded-2xl p-1.5 mb-4" style="max-width:240px">
       <div id="kind-chi" class="tpill on"  onclick="setKind('chi')">💸 Chi tiêu</div>
       <div id="kind-thu" class="tpill off" onclick="setKind('thu')">💰 Thu nhập</div>
@@ -646,7 +653,7 @@ let HM_THU      = ['💵 Lương','🎁 Thưởng','📦 Thu nhập khác'].map(
 const AVATAR_COLORS = ['bg-indigo-900 text-indigo-300','bg-purple-900 text-purple-300','bg-pink-900 text-pink-300','bg-orange-900 text-orange-300','bg-teal-900 text-teal-300','bg-amber-900 text-amber-300','bg-rose-900 text-rose-300','bg-emerald-900 text-emerald-300','bg-blue-900 text-blue-300','bg-cyan-900 text-cyan-300'];
 
 // ============ STATE ============
-let S = { url:'', pending:[], book:null, budget:{months:{},dirty:{},ver:0}, budYear:0, budSel:null, budErr:'', budUndos:[], budDrag:null, cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
+let S = { quick:[], url:'', pending:[], book:null, budget:{months:{},dirty:{},ver:0}, budYear:0, budSel:null, budErr:'', budUndos:[], budDrag:null, cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
 
 // ============ CACHE ============
 const CACHE_TTL = { getConfig: 86400 };   // dữ liệu giao dịch không qua cache này nữa — xem SỔ TRÊN MÁY
@@ -826,7 +833,7 @@ function go(name) {
   if(name==='budget') loadBudget();
 }
 
-function showAdd(tab) { S.prevScreen=document.querySelector('.screen.active')?.id?.replace('s-','') || 'home'; go('add'); document.getElementById('nav').classList.add('hidden'); switchTab(tab); }
+function showAdd(tab) { S.prevScreen=document.querySelector('.screen.active')?.id?.replace('s-','') || 'home'; go('add'); document.getElementById('nav').classList.add('hidden'); switchTab(tab); drawQuick(); }
 function goBack()     { go(S.prevScreen||'home'); document.getElementById('nav').classList.remove('hidden'); }
 
 // ============ MONTH ============
@@ -2224,6 +2231,64 @@ function calcSplit() {
   box.innerHTML=`<p class="text-indigo-400 text-sm font-semibold">${count} người · mỗi người <span class="text-white font-bold">${fmt(per)}</span></p>`;
 }
 
+// ============ GHI NHANH ============
+// Nút những khoản chủ app hay ghi, tự rút từ sổ 120 ngày gần nhất; lần ghi càng gần càng nặng (45 ngày giảm
+// nửa) nên đổi giá, đổi quán thì nút tự đổi theo. Khoản có giá lặp lại → bấm là ghi luôn. Khoản mỗi lần
+// một giá (vd BHX) → amount 0: bấm chỉ điền sẵn tên + hạng mục, chờ gõ số.
+const QUICK_MAX = 8;
+function quickItems(rows, now) {
+  const byName = {};
+  rows.forEach(r => {
+    if (r.category !== 'Cá nhân' || r.name !== OWNER || !(r.amount > 0) || /\(tổng /.test(r.detail)) return;
+    const k = bookDateKey(r.date);
+    const age = Math.round((now - new Date(+k.slice(0,4), +k.slice(4,6) - 1, +k.slice(6,8))) / 864e5);
+    if (!(age >= 0 && age <= 120)) return;
+    const name = (r.detail || '').normalize('NFC').toLowerCase().trim().replace(/\s+(hqua|hôm qua)$/, '');
+    if (!name || name === 'chi tiêu') return;
+    const g = byName[name] = byName[name] || { name, n: 0, score: 0, subs: {}, amts: {} };
+    const w = Math.pow(0.5, age / 45), a = g.amts[r.amount] = g.amts[r.amount] || { n: 0, score: 0 };
+    g.n++; g.score += w; a.n++; a.score += w;
+    if (r.subcategory) g.subs[r.subcategory] = (g.subs[r.subcategory] || 0) + 1;
+  });
+  const all = [];
+  Object.values(byName).forEach(g => {
+    const sub = (Object.entries(g.subs).sort((a, b) => b[1] - a[1])[0] || [''])[0];
+    const fixed = Object.entries(g.amts).filter(([, a]) => a.n >= 3 && a.n >= g.n / 4);
+    fixed.forEach(([v, a]) => all.push({ name: g.name, sub, amount: +v, score: a.score }));
+    if (!fixed.length && g.n >= 4) all.push({ name: g.name, sub, amount: 0, score: g.score });
+  });
+  all.sort((a, b) => b.score - a.score);
+  // "xăng 50" với "đổ xăng 50" là một khoản gọi hai kiểu → giữ cái ghi nhiều hơn
+  const co = (a, b) => (' ' + a + ' ').includes(' ' + b + ' '), out = [];
+  all.forEach(x => {
+    if (out.length < QUICK_MAX && !out.some(o => o.amount === x.amount && o.sub === x.sub && (co(o.name, x.name) || co(x.name, o.name)))) out.push(x);
+  });
+  return out;
+}
+
+// Chỉ vẽ lúc MỞ màn ghi: vẽ lại khi đồng bộ về sẽ xê dịch nút ngay dưới ngón tay → ghi nhầm khoản.
+function drawQuick() {
+  S.quick = S.book ? quickItems(S.book.rows, Date.now()) : [];
+  const box = document.getElementById('quick0');
+  box.classList.toggle('hidden', !S.quick.length || S.kind0 === 'thu');
+  box.innerHTML = '<p class="text-gray-500 text-xs font-semibold uppercase tracking-wide mb-2">Khoản hay ghi</p><div class="grid grid-cols-4 gap-2">'
+    + S.quick.map((q, i) => `<button class="qk${q.amount ? '' : ' qk-go'}" onclick="quickTap(${i})"><span>${esc(q.name[0].toUpperCase() + q.name.slice(1))}</span><b>${q.amount ? quickK(q.amount) : 'nhập số'}</b></button>`).join('') + '</div>';
+}
+const quickK = n => n % 1000 ? fmt(n) : fmt(n / 1000) + 'k';
+
+function quickTap(i) {
+  const q = S.quick[i]; if (!q) return;
+  selectPerson0([...document.querySelectorAll('#pc0 .chip')].find(c => c.dataset.name === OWNER));
+  document.getElementById('dt0').value = q.name;
+  autoHM(0);
+  const chip = [...document.querySelectorAll('#hm0 .chip')].find(c => c.dataset.name === q.sub);
+  if (chip) selectHM(chip, 'hm0');
+  // Đang gõ dở một số thì tôn trọng số đó: chỉ điền tên, để người dùng tự bấm Ghi lại
+  if (!q.amount || S.amts[0] !== '0' || S.calcOp0) return;
+  S.amts[0] = String(q.amount);
+  submit0();
+}
+
 // ============ SUBMIT ============
 function setKind(kind) {
   S.kind0 = kind;
@@ -2236,6 +2301,7 @@ function setKind(kind) {
   if (isThu) { document.getElementById('dir-toggle0').classList.add('hidden'); document.getElementById('owe-mode0').classList.add('hidden'); }
   document.getElementById('btn0').textContent = isThu ? 'Ghi thu nhập' : 'Ghi lại';
   document.getElementById('dt0').placeholder = isThu ? 'Lương tháng 6, thưởng dự án...' : 'Mô tả chi tiết...';
+  document.getElementById('quick0').classList.toggle('hidden', isThu || !S.quick.length);
   renderHM('hm0', hmList0());
 }
 

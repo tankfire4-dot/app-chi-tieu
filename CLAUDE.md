@@ -62,6 +62,8 @@ nên frontend giữ bản sao cả sổ (`ct_book`), vẽ từ đó rồi `syncB
 test mục 12 so hai bên. Lệnh ghi chạy nền (`saveInBackground`), xong thì chép dòng vừa ghi vào sổ
 trên máy (`bookAddRows`/`bookEditRow` = bản dịch `addRow/addSplit/addFronted/editRow` → **sửa luật
 ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google có hạn chờ: đọc 30s, ghi 90s.
+**GHI NHANH (v72):** `quickItems` rút tối đa 8 khoản hay ghi từ sổ 120 ngày, `quickTap` điền form rồi gọi `submit0`; chỉ
+vẽ lúc mở màn ghi, không vẽ lại khi đồng bộ. Test mục 18 + `tests/quick.browser.js`.
 **DỰ TOÁN (v67, bảng năm từ v68):** màn là bảng 12 tháng kiểu Sheet (`budYearData` tính, `drawBudget` vẽ), gõ thẳng vào ô, tự lưu; tab `du_toan` (Tháng yyyy-MM | Loại | Hạng mục | Số tiền), tự tạo khi lưu lần đầu. Trên máy là
 `ct_budget`; `saveBudget` thay TRỌN một tháng nên gửi lại được, không trùng dòng. Thực chi luôn tính từ sổ, không lưu
 ở tab này. Bảng là KẾ HOẠCH RIÊNG: Tồn đầu tự đặt (Loại `Tồn đầu`, `m.d`) thì cả bảng chạy từ số đó,

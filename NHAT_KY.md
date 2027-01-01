@@ -12,6 +12,26 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Nút ghi nhanh khoản hay ghi (v72)
+
+**Vấn đề:** đọc sổ thấy số khoản cá nhân giảm đều từ tháng 5 tới tháng 12 trong khi tiền ăn không giảm, cuối năm có
+khoản gộp nhiều ngày. Ghi thưa thì dự toán và thống kê đều sai theo.
+
+**Quyết định:** đầu màn ghi có tối đa 8 nút, tự rút từ sổ 120 ngày gần nhất (`quickItems`). Giá lặp lại thì bấm là ghi
+luôn rồi về Trang chủ, hoàn tác bằng nút sẵn có. Mỗi lần một giá (BHX) thì nút viền đứt, chỉ điền tên + hạng mục chờ gõ
+số. Đang gõ dở một số thì nút nào cũng chỉ điền tên. Code.gs không đổi.
+
+**Vì sao:** không bắt Khoa tự cài danh sách. Lần ghi gần nặng hơn nên đổi giá thì nút đổi theo. Hạng mục lấy theo đa số vì
+"xăng" từng có lần ghi nhầm sang Tiền ăn. Bấm nút đi qua đúng `submit0` nên không có luật ghi thứ hai. Nút chỉ vẽ lúc mở
+màn: vẽ lại khi đồng bộ về sẽ đổi chỗ ngay dưới ngón tay.
+
+**Kiểm:** node 210/210, Chromium 49/49 (`tests/quick.browser.js`) + 77/77 + 30/30; phá thử 11 chỗ đều bị bắt.
+
+**Bài học:** phá thử phải có một bản KHÔNG phá để đối chứng; lượt đầu bài kiểm chết vì bản sao thiếu file mà trông như bắt
+được lỗi. Trước khi đề xuất tính năng phải tra app đã có chưa: "Chốt ví" trùng phần lớn với màn Đối soát có sẵn.
+
+---
+
 ## 2027-01-01 (tối) — Bỏ công nợ khỏi tồn của bảng dự toán (v71)
 
 **Vấn đề:** Khoa bảo tra lại toàn bộ số liệu app và Sheet. Sổ, số dư ví, công nợ, Thống kê, Dự toán khớp nhau; chỉ tồn các

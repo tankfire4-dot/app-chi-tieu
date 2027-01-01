@@ -1005,6 +1005,33 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   await sleep();
 }
 
+// ============ 18. GHI NHANH (01/01/2027) — quickItems chọn khoản nào lên nút ============
+{
+  const app = makeApp(makeBackend([]));
+  const NOW = new Date(2026, 11, 31, 12).getTime();
+  const rows = [], p = n => String(n).padStart(2, '0');
+  const them = (lan, tuoi, detail, amount, o = {}) => { for (let i = 0; i < lan; i++) { const d = new Date(2026, 11, 31 - tuoi - i);
+    rows.push({ rowIndex: rows.length + 2, date: p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear(), name: 'Khoa', category: 'Cá nhân', subcategory: 'Tiền ăn', detail, amount, collected: true, ...o }); } };
+  const chay = () => { app.ctx.__r = rows; app.ctx.__n = NOW; return app.run("OWNER='Khoa'; quickItems(__r, __n)"); };
+  const ten = () => chay().map(x => x.name + ' ' + x.amount);
+
+  eq('18.1 sổ trống → không có nút', ten(), []);
+  them(8, 0, 'Cơm', 38000); them(2, 9, 'cơm hqua', 38000); them(10, 80, 'cơm', 30000);
+  eq('18.2 giá mới đứng trước giá cũ dù ghi bằng nhau; "hqua" và chữ hoa gộp chung', ten(), ['cơm 38000', 'cơm 30000']);
+  [80000, 95000, 120000, 61000].forEach((a, i) => them(1, i, 'bhx', a));
+  const bhx = chay().find(x => x.name === 'bhx');
+  eq('18.3 mỗi lần một giá → nút chờ gõ số, không đoán giá', bhx && bhx.amount, 0);
+  them(5, 1, 'đổ xăng', 50000, { subcategory: 'Đi lại' }); them(3, 1, 'xăng', 50000, { subcategory: 'Đi lại' }); them(1, 0, 'đổ xăng', 50000, { subcategory: 'Tiền ăn' });
+  eq('18.4 "xăng" và "đổ xăng" cùng giá → một nút', ten().filter(x => x.includes('xăng')), ['đổ xăng 50000']);
+  eq('18.4 hạng mục lấy theo đa số, không theo lần chọn nhầm', chay().find(x => x.name === 'đổ xăng').sub, 'Đi lại');
+  const truoc = ten().length;
+  them(9, 0, 'ứng cty', 20000, { category: 'Cho mượn/ Ứng', name: 'A. Hải' }); them(9, 0, 'lương', 9000000, { category: 'Thu nhập' });
+  them(9, 0, 'lẩu (tổng 300.000 / 3 người)', 100000); them(9, 130, 'quán cũ', 25000); them(2, 0, 'hiếm', 25000); them(9, 0, '', 25000); them(9, -12, 'ngày mai', 25000);
+  eq('18.5 bỏ: cho mượn, thu nhập, chia bill, quá 120 ngày, mới 2 lần, trống tên, ngày tương lai', ten().length, truoc);
+  for (let i = 0; i < 12; i++) them(4, 0, 'món' + i, 10000 + i * 1000);
+  eq('18.6 nhiều nhất 8 nút', chay().length, 8);
+}
+
 // ============ KẾT ============
 console.log(`ĐẠT ${pass} · TRƯỢT ${fails.length}`);
 if (fails.length) { console.log('\nTRƯỢT:'); fails.forEach(f => console.log(' ✗ ' + f)); process.exit(1); }
