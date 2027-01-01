@@ -4,3 +4,5 @@
 # Dev tools
 pwa/generate-icon.html
 node_modules/
+# Bản Apps Script đang chạy + mã dự án: chỉ nằm trên máy Khoa
+apps-script/

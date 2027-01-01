@@ -12,6 +12,21 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Đẩy Apps Script bằng clasp, khỏi dán tay
+
+**Vấn đề:** v68 lên rồi nhưng app báo "Apps Script đang là bản cũ": phần Code.gs của v67 chưa được phát hành, agent
+lại bảo Khoa khỏi dán mà không kiểm.
+
+**Quyết định:** Khoa giao agent tự làm. Thêm `tools/day-script.mjs`: tải bản đang chạy về, chỉ đẩy khi nó trùng một bản
+trong git, cất bản cũ, phát hành trên đúng link cũ.
+
+**Kiểm:** link thật trước khi đẩy trả "Unknown action: getBudget", sau khi đẩy trả danh sách rỗng (chưa lưu dự toán nào);
+số dư trước và sau trùng nhau. Bản triển khai 12 → 13.
+
+**Bài học:** trước khi nói "không phải dán lại" thì gọi thử link thật một lệnh chỉ đọc.
+
+---
+
 ## 2027-01-01 (tối) — Dự toán đổi thành BẢNG CẢ NĂM (v68)
 
 **Vấn đề:** bản v67 vừa deploy, Khoa chê hai điều: khó điền nhanh (mở tấm trượt, cuộn 16 ô, bấm Lưu) và chỉ

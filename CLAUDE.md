@@ -89,6 +89,9 @@ ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google
    tự sync repo. Mọi sửa đổi backend chỉ có hiệu lực sau khi: mở Apps Script → dán đè `pwa/Code.gs`
    → Lưu → **Triển khai → Quản lý bản triển khai → sửa deployment CŨ → Phiên bản mới** (giữ nguyên
    URL, KHÔNG tạo deployment mới kẻo đổi URL). Sửa xong Code.gs trong repo phải NHẮC Khoa dán lại.
+   **Riêng bản của Khoa (từ 01/01/2027):** khi Khoa giao thì Claude tự đẩy: `node tools/day-script.mjs` (chỉ xem), thêm
+   `--that` để đẩy + phát hành trên link cũ. Tool tự cất bản cũ vào `apps-script/ban-cu/` và dừng nếu bản đang chạy
+   bị sửa tay trên web. Mã dự án nằm ở `apps-script/` (ngoài git).
 
 ---
 
