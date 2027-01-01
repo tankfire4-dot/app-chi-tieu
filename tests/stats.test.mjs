@@ -879,14 +879,14 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   eq('17.2 số dư neo = backend', be({ action: 'getBalance' }).balance, DU);
   let n27 = nam(), n26 = nam(2026);
   eq('17.2 tồn đầu T1 = khả dụng, gỡ lại 750k đã chi trong tháng', n27[0].dau, DU + 750000);
-  eq('17.2 tồn cuối T1 = khả dụng + lương chưa về − phần ăn còn lại', n27[0].cuoi, DU + 10000000 - 1800000);
+  eq('17.2 tồn cuối T1 = tồn đầu + đúng số kế hoạch, không trộn số đã chi', n27[0].cuoi, DU + 750000 + 7500000);
   eq('17.2 T2, T12 nối tiếp trọn dự toán', [n27[1].cuoi, n27[11].cuoi], [n27[0].cuoi + 7500000, n27[0].cuoi + 11 * 7500000]);
   check('17.2 mọi cột: đầu + thu − chi = cuối, cuối = đầu tháng sau', khop(n27) && khop(n26) && n27.length === 12);
   eq('17.2 năm cũ: T12/2026 nối vào T1/2027; tồn đầu T6 = số dư ban đầu − tiền đang cho mượn', [n26[11].cuoi, n26[5].dau], [n27[0].dau, 100000000 - 300000]);
   eq('17.2 tháng chưa có sổ để trống', [n26[0].kind, n26[0].dau === undefined], ['none', true]);
   const vuot = J("(() => { const b = S.budget; S.budget = { months: { '2027-01': { c: { 'Tiền ăn': 500000 }, t: {} } }, dirty: {}, ver: 0 }; const x = budYearData(S.book.rows, S.cfg, 2027, '2027-01')[0]; S.budget = b; return x; })()");
-  eq('17.2 chi vượt dự toán → tính số đã chi, tô đỏ, tồn không trừ hai lần', [vuot.c['Tiền ăn'], vuot.over['Tiền ăn'], vuot.cuoi], [700000, true, DU]);
-  check('17.3 bảng có đủ khối + dòng chưa chọn hạng mục + báo tiền cho mượn', ['Tồn đầu tháng','Tổng thu','Tổng chi','Tồn cuối tháng','T12','Cả năm','Chưa chọn hạng mục','chưa cộng 300'].every(t => man().includes(t)), man().slice(0, 300));
+  eq('17.2 chi vượt dự toán → vẫn hiện số kế hoạch, tô đỏ', [vuot.c['Tiền ăn'], vuot.over['Tiền ăn'], vuot.cuoi], [500000, true, DU + 750000 - 500000]);
+  check('17.3 bảng có đủ khối + báo tồn đang lấy từ ví', ['Tồn đầu tháng','Tổng thu','Tổng chi','Tồn cuối tháng','T12','Cả năm','tạm lấy từ ví'].every(t => man().includes(t)), man().slice(0, 300));
 
   // Gõ thẳng vào ô
   const pick = (ten, key) => app.run(`budPick(S.budRows.findIndex(r => r.name === __in.ten), __in.key)`, { ten, key });
@@ -921,6 +921,30 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   eq('17.5 lưu lại tháng 1 thay trọn tháng 1, tháng khác còn nguyên', [tab().filter(r => r[0] === '2027-01').length, tab().length], [1, n2 + 1]);   // n2 đã gồm dòng tiêu đề
   await app.run('budSync()');
   eq('17.5 máy nhận số sửa từ Sheet', J("S.budget.months['2027-01']"), { c: { 'Tiền ăn': 1000000 }, t: {} });
+
+  // Tồn đầu tự đặt: bảng tách khỏi ví
+  const DAU = 'Tồn đầu tháng', goc = nam();
+  pick(DAU, '2027-01'); go('5000'); app.run('budClose()');
+  let tu = nam();
+  eq('17.9 đặt tồn đầu T1 = 5tr, cả năm chạy từ đó', [tu[0].dau, tu[11].cuoi - goc[11].cuoi], [5000000, 5000000 - goc[0].dau]);
+  check('17.9 cột vẫn cộng khớp + hết dòng lấy từ ví', khop(tu) && !man().includes('tạm lấy từ ví'));
+  eq('17.9 năm cũ và năm sau: năm cũ giữ nguyên, năm sau nối tiếp', [nam(2026)[11].cuoi, nam(2028)[0].dau], [goc[0].dau, tu[11].cuoi]);
+  eq('17.9 số dư ví đổi thì dự toán đứng yên', J("(() => { const c = S.cfg; S.cfg = Object.assign({}, c, { startBalance: 1, balance: 1 }); const x = budYearData(S.book.rows, S.cfg, 2027, '2027-01')[0].dau; S.cfg = c; return x; })()"), 5000000);
+  await app.run('budPush()');
+  check('17.9 lên Sheet thành dòng riêng, không lẫn vào Thu', tab().some(r => r[0] === '2027-01' && r[1] === 'Tồn đầu' && r[3] === 5000000) && tu[0].thu === goc[0].thu, tab());
+  await app.run('budSync()');
+  eq('17.9 tải lại từ Sheet còn nguyên', nam().map(x => x.cuoi), tu.map(x => x.cuoi));
+  pick('Tiền ăn', '2027-01'); go('1100'); app.run('budClose()');
+  eq('17.9 sửa ô khác không làm mất tồn đầu', [nam()[0].dau, nam()[0].c['Tiền ăn']], [5000000, 1100000]);
+  app.run('budUndo()');
+  pick(DAU, '2027-06'); go('0'); app.run('budClose()');
+  eq('17.9 đặt lại giữa năm, số 0 là 0; tháng trước không đổi', [nam()[5].dau, nam()[4].cuoi === tu[4].cuoi, nam()[6].dau === nam()[5].cuoi], [0, true, true]);
+  app.run('budUndo()');
+  eq('17.9 hoàn tác tồn đầu', nam()[5].dau, tu[5].dau);
+  pick(DAU, '2027-01'); for (let i = 0; i < 4; i++) app.run('budKeyIn("back")'); app.run('budClose()');
+  eq('17.9 xóa trống → về tính tự động', [nam().map(x => x.cuoi), nam()[0].moc === undefined], [goc.map(x => x.cuoi), true]);
+  await app.run('budPush()');
+  check('17.9 xóa trống cũng bỏ dòng trên Sheet', !tab().some(r => r[1] === 'Tồn đầu'), tab());
 
   // Hoàn tác trả đúng số cũ của mọi tháng bị đụng, không đụng tháng khác
   const truoc = J('S.budget.months');

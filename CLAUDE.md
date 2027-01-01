@@ -64,7 +64,8 @@ trên máy (`bookAddRows`/`bookEditRow` = bản dịch `addRow/addSplit/addFront
 ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google có hạn chờ: đọc 30s, ghi 90s.
 **DỰ TOÁN (v67, bảng năm từ v68):** màn là bảng 12 tháng kiểu Sheet (`budYearData` tính, `drawBudget` vẽ), gõ thẳng vào ô, tự lưu; tab `du_toan` (Tháng yyyy-MM | Loại | Hạng mục | Số tiền), tự tạo khi lưu lần đầu. Trên máy là
 `ct_budget`; `saveBudget` thay TRỌN một tháng nên gửi lại được, không trùng dòng. Thực chi luôn tính từ sổ, không lưu
-ở tab này. Công thức `bud*` chỉ nằm ở index.html (Code.gs chỉ cất/đọc). Test mục 17 + `tests/budget.browser.js`.
+ở tab này. Bảng là KẾ HOẠCH RIÊNG: Tồn đầu tự đặt (Loại `Tồn đầu`, `m.d`) thì cả bảng chạy từ số đó,
+không dính số dư ví; chưa đặt mới tạm lấy từ ví. Ô tháng này hiện số kế hoạch, không trộn số đã chi. Công thức `bud*` chỉ nằm ở index.html (Code.gs chỉ cất/đọc). Test mục 17 + `tests/budget.browser.js`.
 
 ---
 

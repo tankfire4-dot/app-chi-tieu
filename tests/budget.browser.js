@@ -48,6 +48,14 @@ async function thu(browser, w, h) {
   await shot('5-nam-cu'); await page.click('#bud-next');
   const may = w >= 768;
   if (may) check(w + ': thấy trọn 12 tháng + cả năm, không phải vuốt', await page.evaluate(() => { const t = document.getElementById('bud-table'); return t.scrollWidth <= t.clientWidth + 1; }));
+  const so = async t => { if (may) await page.keyboard.type(t); else for (const c of t) await page.locator('.bud-keys').getByText(c, { exact: true }).click(); };
+  const dauT = () => page.$$eval('#bud-table tr.r-dau td.ed', e => e[0].textContent);
+  await page.locator('#bud-table tr.r-dau td.ed').first().click(); await so('5000');
+  check(w + ': gõ tồn đầu, không có nút kéo/điền', (await o()).chu === '5.000' && !await page.locator('.bud-grip').count() && !await page.locator('#bud-fill').isVisible());
+  await shot('7-ton-dau');
+  if (may) await page.keyboard.press('Enter'); else await page.locator('.bud-keys').getByText('Tiếp ↓').click();
+  check(w + ': tồn đầu đã đặt, xuống ô Lương', await dauT() === '5.000' && (await o()).ten === 'Lương', await o());
+  if (may) await page.keyboard.press('Escape'); else await page.locator('.bud-keys').getByText('Xong').click();
   await page.locator('#bud-table tr', { hasText: 'Tiền ăn' }).locator('td.now').click();
   let s = await o(); check(w + ': bấm ô là chọn, ô không bị che', s && s.thay && s.ten === 'Tiền ăn', s);
   k = await khung(); check(w + ': bàn phím/thanh gõ nằm trong màn, bảng còn đủ cao', k.pad && k.day && k.cao > 200, k);

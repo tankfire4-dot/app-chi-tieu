@@ -726,7 +726,7 @@ function doGet(e) {
       }
 
       // ── Dự toán: lưu trọn 1 tháng ──────────────────────────
-      // items = JSON [["c"|"t", tên hạng mục, số tiền], ...]; c = Cá nhân (chi), t = Thu nhập
+      // items = JSON [["c"|"t", tên hạng mục, số tiền], ...]; c = Cá nhân (chi), t = Thu nhập, d = Tồn đầu tháng tự đặt
       case "saveBudget": {
         var month = String(p.month || "");
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return err("Tháng dự toán không hợp lệ");
@@ -735,7 +735,7 @@ function doGet(e) {
 
         var items = [];
         for (var bi = 0; bi < raw.length; bi++) {
-          var bType = raw[bi][0] === "c" ? "Cá nhân" : raw[bi][0] === "t" ? "Thu nhập" : "";
+          var bType = { c: "Cá nhân", t: "Thu nhập", d: "Tồn đầu" }[raw[bi][0]] || "";
           var bName = String(raw[bi][1] || "").trim();
           var bAmt  = Number(raw[bi][2]);
           if (!bType || !bName || !isFinite(bAmt) || bAmt < 0) return err("Dòng dự toán không hợp lệ: " + bName);

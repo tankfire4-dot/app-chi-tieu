@@ -12,6 +12,24 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Dự toán tách khỏi số dư ví, tự đặt Tồn đầu (v70)
+
+**Vấn đề:** Khoa chỉ ra dự toán là kế hoạch riêng, lấy tồn từ số dư ví hiện tại là không hợp lý.
+
+**Quyết định:** hàng Tồn đầu tháng gõ được. Đặt ở tháng nào thì từ tháng đó trở đi chạy theo số đó (gạch chân vàng);
+xóa trống thì về tính tự động. Chưa đặt tháng nào thì tạm lấy từ ví (chữ nghiêng, có dòng nhắc). Ô tháng này hiện đúng
+số kế hoạch, chi vượt chỉ tô đỏ. Tháng đã qua vẫn là số thực tế, tính tiếp từ tồn đầu đã đặt.
+
+**Vì sao:** v68 trộn kế hoạch với thực tế trong cùng một ô nên kế hoạch tự đổi khi chi tiền. So kế hoạch với thực tế
+để ở tấm chi tiết tháng. Tồn đầu lưu loại riêng `Tồn đầu` để không bị cộng nhầm vào Thu → **Code.gs có đổi**, phải đẩy
+Apps Script TRƯỚC giao diện.
+
+**Kiểm:** node 203/203, Chromium 77/77 + 30/30. Phá thử 4 chỗ; một chỗ lúc đầu lọt vì bài kiểm gõ trùng số cũ, đã sửa.
+
+**Bài học:** bảng kế hoạch thì đừng tự ý nối vào số dư thật.
+
+---
+
 ## 2027-01-01 (tối) — Kéo ngang chép số + hoàn tác (v69)
 
 **Vấn đề:** Khoa quen kéo góc ô sang ngang như trên Sheet. Điền/kéo đổi nhiều tháng một lúc mà chưa có đường quay lại.
