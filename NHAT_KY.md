@@ -14,8 +14,8 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ## 2027-01-01 (tối) — Kéo ngang chép số + hoàn tác (v69)
 
-**Vấn đề:** Khoa quen kéo góc ô sang ngang như trên Sheet. Trong ảnh Khoa gửi, Lương T2–T12 đã thành 0 (lưu hẳn số 0
-trên Sheet, nhiều khả năng bấm "Điền tới tháng 12" lúc ô trống) mà không có đường quay lại.
+**Vấn đề:** Khoa quen kéo góc ô sang ngang như trên Sheet. Điền/kéo đổi nhiều tháng một lúc mà chưa có đường quay lại.
+(Lương T2–T12 bằng 0 trong ảnh là Khoa CỐ Ý để trống, không phải lỗi.)
 
 **Quyết định:** ô đang chọn có nút ở góc, kéo ngang là chép số, dừng ở tháng nào cũng được; điện thoại kéo sát mép thì
 bảng tự cuộn. Thêm "Hoàn tác" (Ctrl+Z), mỗi lượt kéo/điền/gõ là một bước. Chỉ kéo ngang, chưa kéo dọc.
