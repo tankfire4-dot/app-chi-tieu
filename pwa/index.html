@@ -179,6 +179,11 @@
     .bt td.over{color:#FB6B7C}
     .bt td.yr{color:#A48BFF;font-weight:500}
     .bt td.sel{outline:2px solid #8A5BFF;outline-offset:-2px;background:#3d3080;color:#fff;font-style:normal;font-weight:700}
+    .bt td.sel{position:relative;z-index:1}
+    .bt td.keo{background:#3d3080;color:#fff;box-shadow:inset 0 2px #8A5BFF,inset 0 -2px #8A5BFF}
+    .bud-grip{position:absolute;right:-5px;bottom:-5px;width:11px;height:11px;border-radius:3px;background:#A48BFF;border:2px solid #fff;cursor:ew-resize;touch-action:none}
+    .bud-grip::after{content:'';position:absolute;inset:-6px}
+    @media (pointer:coarse),(max-width:767px){.bud-grip{width:16px;height:16px;right:-7px;bottom:-7px;border-radius:50%}.bud-grip::after{inset:-11px}}
     .bt tr.sum>*{font-weight:800}
     .bt tr.r-dau>*{background:#2a261f;color:#fcd34d}.bt tr.r-thu>*{background:#172e2b;color:#6ee7b7}
     .bt tr.r-chi>*{background:#30202c;color:#fda4af}
@@ -467,7 +472,7 @@
   <div id="bud-pad">
     <div class="flex justify-between items-center gap-2">
       <div class="min-w-0"><p id="bud-pad-name" class="text-gray-200 text-sm font-semibold truncate"></p><p id="bud-pad-hint" class="text-gray-500 text-xs truncate"></p></div>
-      <p class="bud-tip text-gray-500 text-xs">Enter xuống dòng · Tab sang tháng sau · Esc bỏ số đang gõ</p>
+      <p class="bud-tip text-gray-500 text-xs">Kéo góc ô để chép ngang · Enter xuống dòng · Tab sang tháng sau · Ctrl+Z hoàn tác</p>
       <button id="bud-fill" class="chip chip-on flex-shrink-0 whitespace-nowrap" style="border:0;font-family:inherit" onclick="budFillYear()">Điền tới tháng 12</button>
     </div>
     <div class="bud-keys grid-cols-4 gap-2"><button class="nk" onclick="budKeyIn('1')">1</button><button class="nk" onclick="budKeyIn('2')">2</button><button class="nk" onclick="budKeyIn('3')">3</button><button class="nk z3" aria-label="Xóa" onclick="budKeyIn('back')">⌫</button>
@@ -639,7 +644,7 @@ let HM_THU      = ['💵 Lương','🎁 Thưởng','📦 Thu nhập khác'].map(
 const AVATAR_COLORS = ['bg-indigo-900 text-indigo-300','bg-purple-900 text-purple-300','bg-pink-900 text-pink-300','bg-orange-900 text-orange-300','bg-teal-900 text-teal-300','bg-amber-900 text-amber-300','bg-rose-900 text-rose-300','bg-emerald-900 text-emerald-300','bg-blue-900 text-blue-300','bg-cyan-900 text-cyan-300'];
 
 // ============ STATE ============
-let S = { url:'', pending:[], book:null, budget:{months:{},dirty:{},ver:0}, budYear:0, budSel:null, budErr:'', cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
+let S = { url:'', pending:[], book:null, budget:{months:{},dirty:{},ver:0}, budYear:0, budSel:null, budErr:'', budUndos:[], budDrag:null, cfg:null, screen:'home', syncErr:'', prevScreen:'home', rows:[], debts:[], lastRowIndex:0, lastRowCount:0, lastRowTime:0, lastRowVerify:null, amts:['0','0'], curMonth:0, curYear:0, selectedPerson0:'Khoa', kind0:'chi', dir0:'them_owe', oweMode0:'fronted', curTx:null, calcPrev0:0, calcOp0:'' };
 
 // ============ CACHE ============
 const CACHE_TTL = { getConfig: 86400 };   // dữ liệu giao dịch không qua cache này nữa — xem SỔ TRÊN MÁY
@@ -1362,7 +1367,7 @@ async function budSync() {
 
 function loadBudget() {
   S.budYear = +budNowKey().slice(0,4); S.budSel = null; S.budJump = true;
-  budHide(false);
+  S.budUndos = []; budHide(false);
   if (S.book) drawBudget();
   const book = syncBook().catch(() => {
     if (!S.book) document.getElementById('budget-content').innerHTML = '<div class="glass rounded-2xl p-5 text-gray-400 text-sm">Không tải được sổ. Đóng mở lại app để thử lại.</div>';
@@ -1425,7 +1430,7 @@ const budK = n => { const k = Math.round(n / 1000); return (k < 0 ? '−' : '') 
 
 function drawBudget() {
   const rows = S.book && S.book.rows;
-  if (!rows) return;
+  if (!rows || S.budDrag) return;   // đang kéo ô: vẽ lại sẽ đứt tay kéo, thả ra thì vẽ
   const now = budNowKey(), year = S.budYear || (S.budYear = +now.slice(0,4)), sel = S.budSel;
   const cols = budYearData(rows, S.cfg, year, now), list = S.budRows = budRowList(cols);
   document.getElementById('bud-month').textContent = 'Năm ' + year;
@@ -1448,7 +1453,7 @@ function drawBudget() {
       const edit = r.name && x.key >= now, on = edit && sel && sel.key === x.key && sel.g === g && sel.name === r.name;
       const cls = !edit ? 'past' + (x.kind === 'now' ? ' now' : '') : 'ed' + (x.kind === 'now' ? ' now' : '') + (x.saved ? '' : ' auto') + (x.over[r.name] ? ' over' : '') + (on ? ' sel' : '');
       const txt = on ? (sel.buf !== null ? fmt(+sel.buf || 0) : budK(budValue(sel))) : Math.round(n / 1000) ? budK(n) : '';
-      return `<td class="${cls}"${edit ? ` onclick="budPick(${i},'${x.key}')"` : ''}>${txt}</td>`;
+      return `<td class="${cls}"${edit ? ` onclick="budPick(${i},'${x.key}')"` : ''}>${txt}${on ? '<i class="bud-grip" onpointerdown="budDragStart(event)"></i>' : ''}</td>`;
     }).join('') + `<td class="yr">${Math.round(tot / 1000) ? budK(tot) : ''}</td></tr>`;
   });
   sumRow('r-dau', 'Tồn đầu tháng', x => x.dau, true);
@@ -1464,6 +1469,7 @@ function drawBudget() {
     : [pend ? (pend > 0 ? 'Tồn chưa cộng ' + budK(pend) + ' người khác nợ bạn' : 'Tồn chưa trừ ' + budK(-pend) + ' bạn đang nợ') : 'Bấm ô để sửa, bấm tên tháng xem chi tiết', '#6b7280'];
   const top = `<div class="flex items-center justify-between gap-2 px-1 mb-1" style="flex-shrink:0;min-height:30px"><p class="text-xs" style="color:${st[1]}">${esc(st[0])}</p>
     <div class="flex flex-shrink-0">${S.budErr && !_budPushing ? '<button onclick="budSync()" class="text-xs font-bold text-amber-400 bg-transparent border-0" style="cursor:pointer;padding:6px 8px">Thử lại</button>' : ''}
+    ${S.budUndos.length ? '<button id="bud-undo" onclick="budUndo()" class="text-xs font-bold text-indigo-300 bg-transparent border-0 whitespace-nowrap" style="cursor:pointer;padding:6px 8px">Hoàn tác</button>' : ''}
     <button id="bud-eye" onclick="budHide(!S.budHidden)" class="text-xs font-bold text-indigo-300 bg-transparent border-0 whitespace-nowrap" style="cursor:pointer;padding:6px 4px">${S.budHidden ? 'Hiện tồn' : 'Che tồn'}</button></div></div>`;
 
   // Vẽ lại cả bảng nhưng giữ nguyên chỗ đang cuộn
@@ -1483,7 +1489,7 @@ function budShow(box, el, toLeft) {
   else if (e.right > b.right) box.scrollLeft += e.right - b.right + 2;
   if (toLeft) return;
   if (e.top < b.top + 42) box.scrollTop += e.top - b.top - 42;
-  else if (e.bottom > b.bottom - 36) box.scrollTop += e.bottom - b.bottom + 36;
+  else if (e.bottom > b.bottom - 46) box.scrollTop += e.bottom - b.bottom + 46;   // 46: chừa cả nút kéo ở góc ô
 }
 
 // ---- Gõ vào ô ---- (sel.buf = chữ số đang gõ, null = chưa gõ gì; gõ phím đầu là thay số cũ như Sheet)
@@ -1501,6 +1507,7 @@ function budEditing(on) {
   if (S.screen === 'budget') document.getElementById('nav').classList.toggle('hidden', on);
 }
 function budClose() {
+  if (S.budDrag) S.budDrag.cancel();
   if (!S.budSel) return;
   budCommit(); S.budSel = null;
   budEditing(false); drawBudget();
@@ -1513,16 +1520,72 @@ function budKeyIn(k) {
 }
 // Ghi 1 số vào các tháng. Tháng còn "tạm tính" thì chốt luôn cả cột đang thấy, rồi mới thay ô này.
 function budSet(keys, g, name, value) {
-  const now = budNowKey();
+  const now = budNowKey(), cu = {};
   keys.forEach(k => {
     const p = budPlan(S.book.rows, k, now);
     if (p.saved && p[g][name] === value) return;
     const m = { c: Object.assign({}, p.c), t: Object.assign({}, p.t) };
     m[g][name] = value;
+    cu[k] = { c: p.c, t: p.t };
     S.budget.months[k] = m;
     S.budget.dirty[k] = ++S.budget.ver;
   });
-  if (Object.keys(S.budget.dirty).length) { S.budErr = ''; budSave(); budPushSoon(); }
+  if (!Object.keys(cu).length) return;
+  S.budUndos.push(cu); S.budUndos = S.budUndos.slice(-30);
+  S.budErr = ''; budSave(); budPushSoon();
+}
+// Trả các tháng vừa sửa về đúng số trước đó. Đang gõ dở thì chỉ bỏ số đang gõ.
+function budUndo() {
+  const s = S.budSel;
+  if (s && s.buf !== null) s.buf = null;
+  else {
+    const cu = S.budUndos.pop(); if (!cu) return;
+    Object.keys(cu).forEach(k => { S.budget.months[k] = cu[k]; S.budget.dirty[k] = ++S.budget.ver; });
+    S.budErr = ''; budSave(); budPushSoon();
+  }
+  drawBudget();
+}
+
+// ---- Kéo góc ô sang ngang: chép số qua các tháng như Google Sheet ----
+// Không vẽ lại bảng trong lúc kéo, chỉ tô ô; thả tay mới ghi. Kéo sát mép thì bảng tự cuộn.
+function budDragStart(e) {
+  const s = S.budSel; if (!s || (e.button || 0) !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = document.getElementById('bud-table'), sel = box.querySelector('td.sel');
+  const cells = [...sel.parentNode.querySelectorAll('td.ed')], from = cells.indexOf(sel);   // các ô sửa được, ô cuối luôn là tháng 12
+  const d = S.budDrag = { id: e.pointerId, x: e.clientX, to: from, done: false };
+  const move = ev => { if (ev.pointerId === d.id) d.x = ev.clientX; };
+  const paint = () => {
+    const at = cells.findIndex(c => d.x < c.getBoundingClientRect().right);
+    d.to = at < 0 ? cells.length - 1 : at;
+    cells.forEach((c, i) => c.classList.toggle('keo', i !== from && i >= Math.min(from, d.to) && i <= Math.max(from, d.to)));
+  };
+  const loop = () => {
+    if (d.done) return;
+    const b = box.getBoundingClientRect(), left = b.left + box.querySelector('th').offsetWidth;
+    if (box.scrollWidth > box.clientWidth) { if (d.x > b.right - 28) box.scrollLeft += 7; else if (d.x < left + 14) box.scrollLeft -= 7; }
+    paint(); requestAnimationFrame(loop);
+  };
+  const end = ok => {
+    if (d.done) return;
+    if (ok) paint();
+    d.done = true; S.budDrag = null;
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+    document.removeEventListener('pointercancel', cancel);
+    if (ok && d.to !== from) {
+      const v = s.buf !== null ? (+s.buf || 0) * 1000 : budValue(s), keys = [];
+      for (let i = Math.min(from, d.to); i <= Math.max(from, d.to); i++) keys.push(budAddMonth(s.key, i - from));
+      s.buf = null;
+      budSet(keys, s.g, s.name, v);
+    }
+    drawBudget();
+  };
+  const up = ev => { if (ev.pointerId === d.id) { d.x = ev.clientX; end(true); } };
+  const cancel = ev => { if (ev.pointerId === d.id) end(false); };
+  d.cancel = () => end(false);
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', cancel);
+  loop();
 }
 function budCommit() {
   const s = S.budSel; if (!s || s.buf === null) return;
@@ -1567,6 +1630,8 @@ function budDetail(key) {
   openBs('bs-budget');
 }
 document.addEventListener('keydown', e => {
+  if (S.screen === 'budget' && S.budDrag) { if (e.key === 'Escape') S.budDrag.cancel(); e.preventDefault(); return; }
+  if (S.screen === 'budget' && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); budUndo(); return; }
   if (S.screen !== 'budget' || !S.budSel || e.ctrlKey || e.metaKey || e.altKey) return;
   const go = { Enter: [e.shiftKey ? -1 : 1, 0], ArrowDown: [1, 0], ArrowUp: [-1, 0], Tab: [0, e.shiftKey ? -1 : 1], ArrowRight: [0, 1], ArrowLeft: [0, -1] }[e.key];
   if (go) budStep(go[0], go[1]);
@@ -1578,7 +1643,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 document.addEventListener('click', e => {   // bấm ra ngoài bảng = xong
-  if (S.budSel && !e.target.closest('#bud-table') && !e.target.closest('#bud-pad')) budClose();
+  if (S.budSel && !e.target.closest('#bud-undo') && !e.target.closest('#bud-table') && !e.target.closest('#bud-pad')) budClose();
 });
 
 // ============ LOAD STATS ============

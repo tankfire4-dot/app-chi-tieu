@@ -59,6 +59,44 @@ async function thu(browser, w, h) {
   await shot('2-dang-go');
   await page.click('#bud-fill');
   check(w + ': điền tới T12 → tồn T12 giảm đúng 500 × số tháng', t0 - await tonT12() === 500 * (13 - m), [t0, await tonT12()]);
+  // Kéo góc ô: máy tính bằng chuột, điện thoại bằng cảm ứng thật của Chromium
+  const hang = () => page.$$eval('#bud-table td.sel', e => [...e[0].parentNode.querySelectorAll('td.ed')].map(x => x.textContent));
+  const cdp = await page.context().newCDPSession(page);
+  const keo = async (x1, cho, thoat) => {
+    const g = await page.locator('.bud-grip').boundingBox(), x = g.x + g.width / 2, y = g.y + g.height / 2;
+    const cham = (type, px) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y }] });
+    if (may) { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x1) / 2, y); await page.mouse.move(x1, y); }
+    else { await cham('touchStart', x); await cham('touchMove', (x + x1) / 2); await cham('touchMove', x1); }
+    await page.waitForTimeout(cho); if (cho > 100) await shot('6-dang-keo');
+    if (thoat) await page.keyboard.press('Escape');
+    if (may) await page.mouse.up(); else await cham('touchEnd');
+    await page.waitForTimeout(60);
+  };
+  const go4 = async () => { if (may) await page.keyboard.type('4000'); else for (const c of ['4', '000']) await page.locator('.bud-keys').getByText(c, { exact: true }).click(); };
+  const oX = i => page.$$eval('#bud-table td.sel', (e, i) => { const b = [...e[0].parentNode.querySelectorAll('td.ed')][i].getBoundingClientRect(); return b.left + b.width / 2; }, i);
+  const con = 13 - m, deu = (so, n) => Array.from({ length: con }, (_, i) => i < n ? so : '3.600');
+  check(w + ': nút kéo không bị hàng Tồn cuối che', await page.evaluate(() => { const g = document.querySelector('.bud-grip').getBoundingClientRect(); const e = document.elementFromPoint(g.left + g.width / 2, g.bottom - 1); return !!e && e.className === 'bud-grip'; }));
+  if (con >= 3) {
+    await go4(); await keo(await oX(1), 120);
+    check(w + ': kéo sang 1 tháng → đúng 2 ô, các tháng khác giữ nguyên', JSON.stringify(await hang()) === JSON.stringify(deu('4.000', 2)), await hang());
+    check(w + ': kéo xong vẫn giữ ô đang chọn', (await o()) && (await o()).ten === 'Tiền ăn');
+    if (may) await page.keyboard.press('Control+z'); else await page.click('#bud-undo');
+    check(w + ': hoàn tác trả lại đủ', JSON.stringify(await hang()) === JSON.stringify(deu('', 0)), await hang());
+    await go4(); await keo(may ? await oX(con - 1) : w - 12, may ? 120 : 1800);
+    check(w + ': kéo tới tháng 12 (điện thoại tự cuộn)', JSON.stringify(await hang()) === JSON.stringify(deu('4.000', con)), await hang());
+    await page.click('#bud-undo');
+    check(w + ': hoàn tác một lần cho cả lượt kéo', JSON.stringify(await hang()) === JSON.stringify(deu('', 0)), await hang());
+    await page.evaluate(() => { document.getElementById('bud-table').scrollLeft = 0; });
+    await keo(await oX(1), 50, true);
+    check(w + ': Esc giữa chừng thì không đổi gì', JSON.stringify(await hang()) === JSON.stringify(deu('', 0)), await hang());
+  }
+  if (may && con >= 3) {
+    const g = await page.locator('.bud-grip').boundingBox(), x = await oX(1);
+    await page.keyboard.type('4000'); await page.mouse.move(g.x + 5, g.y + 5); await page.mouse.down(); await page.mouse.move(x, 60); await page.mouse.up(); await page.waitForTimeout(60);
+    check(w + ': thả chuột lệch ra ngoài bảng vẫn chép và giữ ô đang chọn', await o() && JSON.stringify(await hang()) === JSON.stringify(deu('4.000', 2)));
+    if (!await o()) await page.locator('#bud-table tr', { hasText: 'Tiền ăn' }).locator('td.now').click();
+    await page.click('#bud-undo');
+  }
   if (may) { await page.keyboard.press('Enter'); s = await o(); check(w + ': Enter xuống dòng', s && s.ten !== 'Tiền ăn', s);
     await page.keyboard.press('Escape'); check(w + ': Esc thoát ô', await o() === null); }
   else { for (let i = 0; i < 14; i++) await page.locator('.bud-keys').getByText('Tiếp ↓').click(); s = await o(); check(w + ': Tiếp ↓ nhiều lần, ô vẫn nhìn thấy', s && s.thay, s);

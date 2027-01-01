@@ -922,6 +922,16 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   await app.run('budSync()');
   eq('17.5 máy nhận số sửa từ Sheet', J("S.budget.months['2027-01']"), { c: { 'Tiền ăn': 1000000 }, t: {} });
 
+  // Hoàn tác trả đúng số cũ của mọi tháng bị đụng, không đụng tháng khác
+  const truoc = J('S.budget.months');
+  pick('Tiền ăn', '2027-05'); go('1234'); app.run('budFillYear()');
+  check('17.5 điền xong đã đổi', JSON.stringify(J('S.budget.months')) !== JSON.stringify(truoc));
+  const sau = nam().map(x => x.cuoi);
+  app.run('budUndo(); budClose()');
+  eq('17.5 hoàn tác: số và tồn như trước khi điền', [J("S.budget.months['2027-12']"), nam().every((x, i) => x.cuoi !== sau[i] || i < 4)], [truoc['2027-12'], true]);
+  await app.run('budPush()');
+  check('17.5 hoàn tác cũng lên Sheet', !tab().some(r => r[3] === 1234000));
+
   // Đi giữa các ô
   pick('Tiền ăn', '2027-01'); app.run('budStep(0, -1)');
   eq('17.6 không lùi được vào tháng đã qua', app.run('S.budSel.key'), '2027-01');

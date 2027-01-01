@@ -12,6 +12,24 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Kéo ngang chép số + hoàn tác (v69)
+
+**Vấn đề:** Khoa quen kéo góc ô sang ngang như trên Sheet. Trong ảnh Khoa gửi, Lương T2–T12 đã thành 0 (lưu hẳn số 0
+trên Sheet, nhiều khả năng bấm "Điền tới tháng 12" lúc ô trống) mà không có đường quay lại.
+
+**Quyết định:** ô đang chọn có nút ở góc, kéo ngang là chép số, dừng ở tháng nào cũng được; điện thoại kéo sát mép thì
+bảng tự cuộn. Thêm "Hoàn tác" (Ctrl+Z), mỗi lượt kéo/điền/gõ là một bước. Chỉ kéo ngang, chưa kéo dọc.
+
+**Vì sao:** lúc kéo chỉ tô ô, thả tay mới ghi, nên bấm Esc giữa chừng không đổi gì. Hoàn tác giữ trong lần mở màn này,
+trả cả tháng về số trước đó rồi lưu lên Sheet như thường.
+
+**Kiểm:** node 192/192, Chromium 71/71 (chuột ở 1366, cảm ứng ở 320 và 393), Thống kê 30/30. Phá thử 3 chỗ
+đều bị bắt; một đoạn phòng xa phá đi vẫn đúng nên đã gỡ.
+
+**Bài học:** chỗ nào sửa được nhiều ô một lúc thì phải có hoàn tác ngay từ đầu.
+
+---
+
 ## 2027-01-01 (tối) — Đẩy Apps Script bằng clasp, khỏi dán tay
 
 **Vấn đề:** v68 lên rồi nhưng app báo "Apps Script đang là bản cũ": phần Code.gs của v67 chưa được phát hành, agent
