@@ -12,6 +12,27 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-01 (tối) — Màn Thống kê mới, nối với Dự toán (v74)
+
+**Vấn đề:** Thống kê chỉ so % với thu nhập, không biết còn được tiêu bao nhiêu; có khối Công nợ trùng màn Công nợ.
+
+**Quyết định:** hai màn hai việc. Dự toán = cả năm dạng bảng. Thống kê = tiền đi đâu, xem tới từng khoản.
+- Xem tháng: hạng mục so với kế hoạch (còn / vượt / ngoài kế hoạch), "còn được chi", số ngày chưa ghi gì.
+- Xem cả năm: một biểu đồ cột 12 tháng, cột đặc là sổ thật, nét đứt là kế hoạch; bấm cột rồi "Xem tháng".
+- Bấm tên tháng trong bảng Dự toán nhảy sang Thống kê tháng đó, bỏ tấm trượt cũ.
+- Bỏ: Công nợ cần thu, so tháng trước, chi trung bình ngày, mục "Tất cả năm". Giữ Tiết kiệm %, Cần xem lại.
+
+**Vì sao:** số mỗi ngày chỉ tính Tiền ăn, vì chia tiền trọ ra từng ngày là số ảo. Ngày trống đặt đầu màn vì sổ thiếu thì số
+bên dưới chưa đủ tin. Chỉ tháng đã LẬP dự toán mới đem ra so, số điền sẵn tạm tính thì không. Trung bình tháng bỏ
+tháng đang chạy dở.
+
+**Kiểm:** node (mục 19) và 5 bài Chromium đạt hết, thêm `tests/stats-man.browser.js`; phá thử 15 chỗ đều bị bắt; chạy trên
+sổ thật (chỉ đọc) 8 tháng của 2026 khớp thu, chi với bảng Dự toán.
+
+**Bài học:** chạy trên sổ thật ngày mùng 1 mới lòi ra cảnh "tháng này chưa có dòng nào", dữ liệu bịa không nghĩ tới.
+
+---
+
 ## 2027-01-01 (tối) — Đối soát: nút ghi bù + nhắc lần cuối (v73)
 
 **Vấn đề:** màn Đối soát đã báo lệch nhưng Khoa vẫn phải tự tính rồi tự ghi khoản "ko rõ".

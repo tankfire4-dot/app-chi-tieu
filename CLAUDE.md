@@ -66,6 +66,9 @@ ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google
 vẽ lúc mở màn ghi, không vẽ lại khi đồng bộ. Test mục 18 + `tests/quick.browser.js`.
 **ĐỐI SOÁT (v73):** `recCalc` so, `recFill` ghi bù phần thiếu (chi tiết `ghi bù đối soát`); `recLastKey` tính ngày nhắc từ
 khoản bù + `ct_doisoat`. Test `tests/reconcile.browser.js`.
+**THỐNG KÊ (v74):** kỳ xem ở hai ô ẩn `stats-month` (rỗng = cả năm) và `stats-year`; `stOpen(key)` nhảy vào một tháng.
+`renderStats` vẽ, `stCats` hạng mục, `stYear` biểu đồ năm, `stMissing` ngày trống. Chỉ so kế hoạch khi tháng có trong
+`S.budget.months`. Test mục 19 + `tests/stats-man.browser.js`.
 **DỰ TOÁN (v67, bảng năm từ v68):** màn là bảng 12 tháng kiểu Sheet (`budYearData` tính, `drawBudget` vẽ), gõ thẳng vào ô, tự lưu; tab `du_toan` (Tháng yyyy-MM | Loại | Hạng mục | Số tiền), tự tạo khi lưu lần đầu. Trên máy là
 `ct_budget`; `saveBudget` thay TRỌN một tháng nên gửi lại được, không trùng dòng. Thực chi luôn tính từ sổ, không lưu
 ở tab này. Bảng là KẾ HOẠCH RIÊNG: Tồn đầu tự đặt (Loại `Tồn đầu`, `m.d`) thì cả bảng chạy từ số đó,

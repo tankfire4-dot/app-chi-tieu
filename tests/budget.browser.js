@@ -40,7 +40,7 @@ async function thu(browser, w, h) {
     return { trai: t.left >= 0 && t.right <= innerWidth, cao: t.height, day: t.bottom <= (n.height ? n.top : p.top) + 1, pad: p.bottom <= innerHeight + 1, truot: document.documentElement.scrollWidth <= innerWidth }; });
   let k = await khung();
   check(w + ': bảng nằm trong màn, không bị thanh dưới che', k.trai && k.day && k.truot, k);
-  const nut = await page.$$eval('.bud-arrow', e => e.map(x => x.getBoundingClientRect().width));
+  const nut = await page.$$eval('#s-budget .bud-arrow', e => e.map(x => x.getBoundingClientRect().width));
   check(w + ': nút đổi năm đủ to để bấm', nut.every(x => x >= 34), nut);
   await shot('1-bang');
   await page.click('#bud-prev'); check(w + ': sang năm cũ, không có ô sửa', await page.locator('#bud-month').textContent() === 'Năm ' + (new Date().getFullYear() - 1) && await page.locator('#bud-table td.ed').count() === 0);
@@ -115,8 +115,8 @@ async function thu(browser, w, h) {
   check(w + ': tự lưu đủ các tháng, không cần nút Lưu', await page.evaluate(() => window.__luu.length) >= 13 - m && await page.evaluate(() => !Object.keys(S.budget.dirty).length));
   await page.waitForTimeout(1000); await shot('3-xong');
   await page.click('#bud-table th.now'); await page.waitForTimeout(400); await shot('4-chi-tiet');
-  check(w + ': bấm tên tháng mở chi tiết', await page.getByText('Đã chi 800.000 / 3.600.000').isVisible());
-  await page.click('#bs-budget button');
+  check(w + ': bấm tên tháng → Thống kê đúng tháng đó', await page.locator('#s-stats').isVisible() && await page.locator('#st-label').textContent() === 'Tháng ' + m + '/' + now.getFullYear());
+  await page.click('#nav-budget'); await page.waitForSelector('#bud-table th.now'); await page.waitForTimeout(300);
   await page.waitForTimeout(350); await page.click('#nav-home'); check(w + ': về trang chủ bình thường', await page.locator('#s-home').isVisible() && !await page.locator('#s-budget').isVisible());
   check(w + ': không lỗi trang', !loi.length, loi);
   await page.close();

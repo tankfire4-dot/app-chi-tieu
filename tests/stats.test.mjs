@@ -130,9 +130,8 @@ function makeApp(backend) {
   return {
     ctx, els, store, net, run,
     html: () => document.getElementById('stats-content').innerHTML,
-    render(d, month, year, debts, prev, rows) {
-      run('renderStats(__in.d, __in.m, __in.y, __in.debts, __in.prev, __in.rows)',
-          { d, m: month, y: year, debts: debts || [], prev: prev || null, rows: rows || [] });
+    render(d, month, year, rows) {
+      run('renderStats(__in.d, __in.m, __in.y, __in.rows)', { d, m: month, y: year, rows: rows || [] });
       return this.html();
     },
     async loadStats(year, month) {
@@ -148,29 +147,29 @@ function makeApp(backend) {
 // ============ ĐỌC LẠI MÀN (parse HTML mà production vừa vẽ) ============
 const num = (s) => parseInt(String(s).replace(/\./g, ''), 10);
 function blocks(html) {
-  const iDebt = html.indexOf('<p class="text-white font-semibold">Công nợ cần thu</p>');
-  const iCa   = html.indexOf('<p class="text-white font-semibold">Chi tiêu cá nhân</p>');
-  const iCm   = html.indexOf('<p class="text-white font-semibold">Cho mượn / Ứng</p>');
+  const at = t => html.indexOf('<p class="text-white font-semibold">' + t + '</p>');
+  const iCa = [at('Chi tiêu cá nhân'), at('Chi tiêu so với kế hoạch'), at('Tiền đi đâu cả năm')].find(i => i >= 0) ?? -1, iCm = at('Cho mượn / Ứng');
   const cut = (from, ...after) => {
     if (from < 0) return '';
     const next = after.filter(x => x > from).sort((a, b) => a - b)[0];
     return html.slice(from, next === undefined ? html.length : next);
   };
-  return { debt: cut(iDebt, iCa, iCm), caNhan: cut(iCa, iCm), choMuon: cut(iCm) };
+  return { caNhan: cut(iCa, iCm), choMuon: cut(iCm) };
 }
 function cats(blockHtml) {
   return blockHtml.split(/<div class="stat-cat" data-k="(?:ca|cm):[^"]*">/).slice(1).map(b => ({
     name:   (b.match(/class="text-gray-200 text-sm truncate">([^<]*)</) || [])[1],
     count:  Number((b.match(/font-size:11px">·(\d+)</) || [])[1]),
-    money:  num((b.match(/flex-shrink-0">([^<]*?)<span class="text-gray-500"/) || [])[1] || '0'),
-    badge:  (b.match(/<span class="text-gray-500" style="font-size:11px[^>]*>([^<]*)<\/span>/) || [])[1],
+    money:  num((b.match(/font-bold ml-2 flex-shrink-0">([\d.]+)/) || [])[1] || '0'),
+    note:   (b.match(/<span class="st-note"[^>]*>([^<]*)</) || [])[1],
+    badge:  (b.match(/<span class="text-gray-500" style="font-size:11px;font-weight:600[^>]*>([^<]*)<\/span>/) || [])[1],
     width:  Number((b.match(/class="prog-fill[^"]*" style="width:([\d.]+)%/) || [])[1]),
     detail: (b.match(/<span style="color:#[0-9A-Fa-f]{6};font-weight:700;font-size:12px;flex-shrink:0">([^<]*)</g) || [])
               .map(s => { const m = s.match(/>([^<]*)<$/)[1]; return (m[0] === '−' ? -1 : 1) * num(m.replace(/^[+−]/, '')); })
   }));
 }
-const headerMoney = (blockHtml) => num((blockHtml.match(/font-bold text-sm">([\d.]+)<\/span>/) || [])[1] || '0');
-const savePct = (html) => (html.match(/w-8 text-right">(\d+)%<\/span>/) || [])[1];
+const headerMoney = (blockHtml) => num((blockHtml.match(/text-xs text-right">([\d.]+)<\/span>/) || [])[1] || '0');
+const savePct = (html) => (html.match(/id="st-save">(\d+)%<\/span>/) || [])[1];
 
 // ============ FIXTURE ============
 const F_KY = [                                            // kỳ mẫu 08/2026 — dùng cho tiêu chí 1
@@ -196,12 +195,11 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
 {
   const be = makeBackend(F_KY), app = makeApp(be);
   const { d, rows } = period(be, '08', '2026');
-  const b = blocks(app.render(d, '08', '2026', [], null, rows));
+  const b = blocks(app.render(d, '08', '2026', rows));
   const ca = cats(b.caNhan), cm = cats(b.choMuon);
   eq('1. Tiền ăn',   ca.find(x => x.name === 'Tiền ăn').badge,   '20%');
   eq('1. Nhà',       ca.find(x => x.name === 'Nhà').badge,       '30%');
-  eq('1. Cty',       cm.find(x => x.name === 'Cty').badge,       '10%');
-  eq('1. Marketing', cm.find(x => x.name === 'Marketing').badge, '20%');
+  eq('1. Cho mượn: không chia % trên thu nhập nữa', cm.map(x => x.badge), [undefined, undefined]);
   eq('1. tiền Cty cộng có dấu (1.5tr − 0.5tr)', cm.find(x => x.name === 'Cty').money, 1000000);
   const badges = [...ca, ...cm].map(x => x.badge);
   check('1. cách cũ 40/60 và 33/67 KHÔNG còn', !badges.some(x => ['40%', '60%', '33%', '67%'].includes(x)), badges);
@@ -210,10 +208,10 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   const F2 = F_KY.map(r => r.slice()); F2[5][6] = false;
   const be2 = makeBackend(F2), app2 = makeApp(be2);
   const p2 = period(be2, '08', '2026');
-  const b2 = blocks(app2.render(p2.d, '08', '2026', [], null, p2.rows));
-  eq('1. bỏ cờ Đã thu → 4 badge y nguyên',
-     [...cats(b2.caNhan), ...cats(b2.choMuon)].map(x => x.name + ':' + x.badge),
-     [...ca, ...cm].map(x => x.name + ':' + x.badge));
+  const b2 = blocks(app2.render(p2.d, '08', '2026', p2.rows));
+  eq('1. bỏ cờ Đã thu → tiền y nguyên',
+     [...cats(b2.caNhan), ...cats(b2.choMuon)].map(x => x.name + ':' + x.money),
+     [...ca, ...cm].map(x => x.name + ':' + x.money));
 }
 
 // ============ 2. DƯỚI 1% ============
@@ -223,7 +221,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
     row('02/08/2026', 'Cá nhân',  'Tiền ăn',  50000)
   ]);
   const app = makeApp(be), { d, rows } = period(be, '08', '2026');
-  const c = cats(blocks(app.render(d, '08', '2026', [], null, rows)).caNhan)[0];
+  const c = cats(blocks(app.render(d, '08', '2026', rows)).caNhan)[0];
   eq('2. 50.000/10.000.000 hiện <1% (không phải 1%)', c.badge, '&lt;1%');
 }
 
@@ -231,7 +229,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
 {
   const be = makeBackend([row('02/08/2026', 'Cá nhân', 'Tiền ăn', 100000)]);
   const app = makeApp(be), { d, rows } = period(be, '08', '2026');
-  const html = app.render(d, '08', '2026', [], null, rows);
+  const html = app.render(d, '08', '2026', rows);
   const c = cats(blocks(html).caNhan)[0];
   eq('3. tiền hạng mục vẫn hiện', c.money, 100000);
   eq('3. badge', c.badge, '—');
@@ -247,7 +245,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
     row('02/08/2026', 'Cá nhân',  'Tiền ăn', 12000000)
   ]);
   const app = makeApp(be), { d, rows } = period(be, '08', '2026');
-  const c = cats(blocks(app.render(d, '08', '2026', [], null, rows)).caNhan)[0];
+  const c = cats(blocks(app.render(d, '08', '2026', rows)).caNhan)[0];
   eq('4. badge vượt 100%', c.badge, '120%');
   check('4. thanh kẹp ≤ 100%', c.width <= 100, c.width);
 }
@@ -259,7 +257,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   const be = makeBackend(big), app = makeApp(be);
   const res = be({ action: 'getRows', month: '', year: '2025' });
   eq('5. getRows cả năm 2025 trả đủ', res.rows.length, 502);
-  const c = cats(blocks(app.render(be({ action: 'getStats', month: '', year: '2025' }), '', '2025', [], null, res.rows)).caNhan)[0];
+  const c = cats(blocks(app.render(be({ action: 'getStats', month: '', year: '2025' }), '', '2025', res.rows)).caNhan)[0];
   eq('5. tiền = tổng 501 dòng', c.money, 501000);
   eq('5. đếm ·N', c.count, 501);
 }
@@ -277,11 +275,12 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   const { d, rows } = allYears(be);
   eq('6. totalIncome = tổng thu nhập cả 3 năm', d.totalIncome, 10000000);
   eq('6. getRows scope=all trả toàn bộ lịch sử', rows.length, many.length);
-  const ca = cats(blocks(app.render(d, '', '', [], null, rows)).caNhan);
+  const nam = { d: be({ action: 'getStats', month: '', year: '2024' }), rows: be({ action: 'getRows', month: '', year: '2024' }).rows };
+  const ca = cats(blocks(app.render(nam.d, '', '2024', nam.rows)).caNhan);
   const legacy = ca.find(x => x.name === 'Legacy');
   check('6. hạng mục Legacy ở dòng cũ nhất vẫn hiện', !!legacy, ca.map(x => x.name));
   if (legacy) { eq('6. tiền Legacy', legacy.money, 700000); eq('6. ·N Legacy', legacy.count, 1); }
-  eq('6. Legacy = 7% của 10tr', legacy && legacy.badge, '7%');
+  eq('6. cả năm 2024: Legacy = 100% tổng chi', legacy && legacy.badge, '100%');
 
   // đối chứng: cách CŨ (limit=500, không cờ scope) đánh rơi đúng dòng cũ nhất
   const cu = be({ action: 'getRows', limit: '500' }).rows;
@@ -297,11 +296,11 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
 {
   const be = makeBackend(F_KY), app = makeApp(be);
   const { d, rows } = period(be, '08', '2026');
-  const b = blocks(app.render(d, '08', '2026', [], null, rows));
+  const b = blocks(app.render(d, '08', '2026', rows));
   for (const [ten, blk] of [['Cá nhân', b.caNhan], ['Cho mượn', b.choMuon]]) {
     const list = cats(blk);
     list.forEach(c => eq(`7. ${ten}/${c.name}: tiền = tổng dòng detail`, c.money, c.detail.reduce((s, x) => s + x, 0)));
-    eq(`7. ${ten}: header = tổng hạng mục đang hiện`, headerMoney(blk), list.reduce((s, c) => s + c.money, 0));
+    if (ten === 'Cho mượn') eq(`7. ${ten}: header = tổng hạng mục đang hiện`, headerMoney(blk), list.reduce((s, c) => s + c.money, 0));
     list.forEach(c => eq(`7. ${ten}/${c.name}: ·N = số dòng detail`, c.count, c.detail.length));
   }
 
@@ -309,17 +308,13 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   const many = F_KY.concat([row('10/07/2026', 'Thu nhập', 'Lương', 8000000), row('11/07/2026', 'Cá nhân', 'Tiền ăn', 900000),
                             row('05/02/2024', 'Cá nhân', 'Legacy', 700000)]);
   const be2 = makeBackend(many);
-  for (const [y, m] of [['2026', '08'], ['2026', ''], ['', '']]) {
+  for (const [y, m] of [['2026', '08'], ['2026', ''], ['2024', '']]) {
     const a = makeApp(be2);
     const local = await a.loadStats(y, m);
-    const all = !y;
-    const ref = a.render(be2(all ? { action: 'getStats', scope: 'all' } : { action: 'getStats', month: m, year: y }), m, y,
-                         be2({ action: 'getDebts' }).debts,
-                         m ? be2({ action: 'getStats', month: '07', year: '2026' }) : null,
-                         be2(all ? { action: 'getRows', scope: 'all' } : { action: 'getRows', month: m, year: y }).rows);
-    eq(`7. màn Thống kê ${m || '--'}/${y || 'tất cả'}: sổ trên máy == số Google`, local === ref, true);
-    eq(`7. ${m || '--'}/${y || 'tất cả'}: chỉ 1 lệnh đọc cả sổ (getRows scope=all)`,
-       a.net.calls.map(c => c.action + ':' + (c.scope || '')), ['getRows:all']);
+    const ref = a.render(be2({ action: 'getStats', month: m, year: y }), m, y, be2({ action: 'getRows', month: m, year: y }).rows);
+    eq(`7. màn Thống kê ${m || '--'}/${y}: sổ trên máy == số Google`, local === ref, true);
+    eq(`7. ${m || '--'}/${y}: 1 lệnh đọc cả sổ + 1 lệnh đọc dự toán`,
+       a.net.calls.map(c => c.action + ':' + (c.scope || '')).sort(), ['getBudget:', 'getRows:all']);
   }
 
   // Mở lại app KHÔNG có mạng: sổ đã lưu trên máy vẽ ra y hệt, không phải đợi Google
@@ -330,7 +325,7 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   app3.run('S.book = bookLoad()');
   app3.net.offline = true;
   eq('7. mở lại offline: vẽ từ sổ đã lưu == bản vừa tải', await app3.loadStats('2026', '08'), fresh);
-  eq('7. vừa đồng bộ < 30s: chuyển màn KHÔNG hỏi lại Google', app3.net.calls.length, 0);
+  eq('7. vừa đồng bộ < 30s: chuyển màn KHÔNG tải lại sổ', app3.net.calls.filter(c => c.action === 'getRows').length, 0);
 
   // Sổ lưu từ lâu + mất mạng → vẫn vẽ số cũ, và dòng "cập nhật" nói thật là chưa đồng bộ được
   app3.run('S.book.at = Date.now() - 3600e3');
@@ -347,23 +342,14 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
         none.includes('Không tải được thống kê') && !none.includes('Chi tiêu cá nhân'), none.slice(0, 120));
 }
 
-// ============ 8. KHÔNG HỒI QUY: CÔNG NỢ + TIẾT KIỆM ============
+// ============ 8. TIẾT KIỆM GIỮ NGUYÊN, CÔNG NỢ RỜI MÀN ============
 {
   const be = makeBackend(F_KY), app = makeApp(be);
   const { d, rows } = period(be, '08', '2026');
-  const debts = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance: 300000 }];
-  const html = app.render(d, '08', '2026', debts, null, rows);
-  const badgesNo = (html.match(/\+([\d.]+)<span class="text-gray-500"[^>]*>(\d+%)</g) || [])
-                     .map(s => s.match(/>(\d+%)<$/)[1]);
-  eq('8. công nợ vẫn 70% / 30% (chia trên tổng nợ)', badgesNo, ['70%', '30%']);
-  // Tiết kiệm giữ NGUYÊN công thức cũ: chi = byPerson[OWNER] = mọi dòng của chủ app trừ Thu nhập,
-  // tức gồm cả tiền cho mượn (5tr cá nhân + 3tr cho mượn = 8tr) → (10tr − 8tr)/10tr = 20%.
+  const html = app.render(d, '08', '2026', rows);
+  // Chi = byPerson[OWNER] = mọi dòng của chủ app trừ Thu nhập (5tr cá nhân + 3tr cho mượn) → (10 − 8)/10 = 20%.
   eq('8. Tiết kiệm không đổi công thức', savePct(html), '20');
-  // so tháng trước giữ nguyên công thức: thu nhập 10tr vs 8tr = ↑25%
-  const prev = { totalIncome: 8000000, byPerson: { Khoa: 4000000 } };
-  const h2 = app.render(d, '08', '2026', debts, prev, rows);
-  check('8. so tháng trước: thu nhập ↑25%', h2.includes('↑25% so tháng trước'),
-        (h2.match(/[↑↓]\d+% so tháng trước/g) || []));
+  check('8. không còn khối Công nợ cần thu, so tháng trước, chi TB/ngày', !/Công nợ cần thu|so tháng trước|Chi TB/.test(html));
 }
 
 // ============ 9. LỆNH GỘP = ĐÚNG Y CÁC LỆNH LẺ ============
@@ -995,9 +981,6 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   eq('17.8 từ chối thì tab giữ nguyên', JSON.stringify(tab()), t0);
   eq('17.9 SỔ GIAO DỊCH không đổi một ô nào sau mọi thao tác dự toán', JSON.stringify(so), soTruoc);
 
-  app.run("budDetail('2026-11')");
-  const ct = app.els.get('bud-rows').innerHTML;
-  check('17.10 tháng cũ không lập → chỉ thực chi, không bịa dự toán', ct.includes('không lập dự toán') && !ct.includes('Còn ') && !ct.includes('Vượt'), ct.slice(0, 200));
   app.run('budMove(-1)');
   check('17.10 bảng năm cũ sạch NaN/undefined, không có ô sửa', !/NaN|undefined|Infinity|budPick/.test(man()));
   const dai = app.net.calls.filter(c => c.action === 'saveBudget').map(c => new URLSearchParams(c).toString().length);
@@ -1030,6 +1013,74 @@ console.log('=== TEST MÀN THỐNG KÊ (chạy logic production) ===\n');
   eq('18.5 bỏ: cho mượn, thu nhập, chia bill, quá 120 ngày, mới 2 lần, trống tên, ngày tương lai', ten().length, truoc);
   for (let i = 0; i < 12; i++) them(4, 0, 'món' + i, 10000 + i * 1000);
   eq('18.6 nhiều nhất 8 nút', chay().length, 8);
+}
+
+// ============ 19. THỐNG KÊ MỚI (01/01/2027): so kế hoạch, ngày trống, cả năm ============
+{
+  const sleep = () => new Promise(r => setTimeout(r, 0)), p2 = n => String(n).padStart(2, '0');
+  // Đồng hồ giả: 18/08/2026. Chỉ thay "bây giờ", new Date(a,b,c) vẫn như thật.
+  const dongHo = (app, y, m, d) => { app.run(`{ const T = Date, t0 = new T(${y}, ${m - 1}, ${d}, 9).getTime(); globalThis.Date = class extends T { constructor(...a) { a.length ? super(...a) : super(t0); } static now() { return t0; } }; }`); };
+  const R = [row('01/06/2026', 'Thu nhập', 'Lương', 8000000), row('02/06/2026', 'Cá nhân', 'Tiền ăn', 2000000),
+    row('03/07/2026', 'Cá nhân', 'Tiền ăn', 1000000), row('01/08/2026', 'Thu nhập', 'Lương', 9500000),
+    row('05/08/2026', 'Cá nhân', 'Tiền ăn', 2140000), row('06/08/2026', 'Cá nhân', 'Mua sắm', 455000), row('07/08/2026', 'Cá nhân', 'Trọ', 1800000),
+    row('08/08/2026', 'Cá nhân', 'Ốm đau', 120000), row('09/08/2026', 'Cá nhân', '', 30000)];
+  const KH = { c: { 'Tiền ăn': 3000000, 'Mua sắm': 300000, 'Trọ': 1800000, 'Gym': 250000, 'Trống': 0 }, t: { 'Lương': 9500000 } };
+  const mk = (rows, ngay = 18) => { const app = makeApp(makeBackend(rows)); dongHo(app, 2026, 8, ngay); app.run('S.budget.months = __in; S.budSynced = true', { '2026-08': KH, '2026-10': { c: { 'Tiền ăn': 4000000 }, t: {} }, '2026-07': KH }); return app; };
+
+  let app = mk(R), h = await app.loadStats('2026', '08'), ca = cats(blocks(h).caNhan);
+  eq('19.1 từng hạng mục so với kế hoạch, xếp theo số lớn', ca.map(x => x.name + '|' + x.money + '|' + x.note),
+     ['Tiền ăn|2140000|Còn 860.000', 'Trọ|1800000|Đủ', 'Mua sắm|455000|Vượt 155.000', 'Gym|0|Còn 250.000', 'Ốm đau|120000|Ngoài kế hoạch', 'Chưa chọn hạng mục|30000|Ngoài kế hoạch']);
+  eq('19.1 thanh: 71,3% · đủ · vượt kẹp 100', ca.slice(0, 4).map(x => x.width), [71.3, 100, 100, 0]);
+  check('19.2 còn được chi = kế hoạch − đã chi (5.350 − 4.545)', /Còn được chi theo kế hoạch<\/b><\/span><span[^>]*>805\.000</.test(h));
+  check('19.3 tiền ăn: 860k chia 14 ngày kể cả hôm nay = 61k', h.includes('Tiền ăn khoảng 61.000 mỗi ngày'), h.match(/Tiền ăn khoảng[^<]*/));
+  h = await mk(R.concat([row('18/08/2026', 'Cá nhân', 'Tiền ăn', 60000)])).loadStats('2026', '08');
+  check('19.3 hôm nay đã ghi ăn → chia 13 ngày còn lại: 800k = 62k', h.includes('Tiền ăn khoảng 62.000 mỗi ngày'), h.match(/Tiền ăn khoảng[^<]*/));
+  h = await mk(R.concat([row('31/08/2026', 'Cá nhân', 'Tiền ăn', 60000)]), 31).loadStats('2026', '08');
+  check('19.3 ngày cuối tháng đã ăn → không chia cho 0', !/Tiền ăn khoảng|NaN|Infinity/.test(h));
+  h = await mk(R.concat([row('10/08/2026', 'Cá nhân', 'Tiền ăn', 2000000)])).loadStats('2026', '08');
+  check('19.3 ăn vượt kế hoạch → không bịa số mỗi ngày, báo vượt', !h.includes('Tiền ăn khoảng') && h.includes('Vượt 1.140.000') && /Vượt kế hoạch<\/b><\/span><span[^>]*>1\.195\.000</.test(h));
+
+  h = await app.loadStats('2026', '07');
+  check('19.4 tháng cũ: nói Ít hơn kế hoạch, không nói Còn được chi, không có 7 ngày', h.includes('Ít hơn kế hoạch') && !/Còn được chi|mỗi ngày|7 ngày qua/.test(h));
+  h = await app.loadStats('2026', '06');
+  check('19.5 tháng không lập dự toán → % trên thu nhập, không nhắc kế hoạch', h.includes('% trên thu nhập') && !h.includes('ế hoạch'));
+  eq('19.5 ăn 2tr / lương 8tr', cats(blocks(h).caNhan)[0].badge, '25%');
+  h = await app.loadStats('2026', '09');
+  check('19.5 tháng tới chưa lập → không lấy số tạm tính làm kế hoạch', !h.includes('ế hoạch'));
+
+  const trong = () => app.els.get('st-trong').textContent;
+  await app.loadStats('2026', '08'); eq('19.6 tháng này: đếm tới hôm qua (17 ngày, có sổ 01,05..09)', trong(), '11 ngày chưa ghi gì');
+  await app.loadStats('2026', '06'); eq('19.6 tháng cũ: đếm trọn tháng', trong(), '28 ngày chưa ghi gì');
+  await app.loadStats('2026', '10'); eq('19.6 tháng tới: không báo', trong(), '');
+  await app.loadStats('2026', ''); eq('19.6 xem cả năm: không báo', trong(), '');
+  const muon = makeApp(makeBackend([row('20/07/2026', 'Cá nhân', 'Tiền ăn', 1000)])); dongHo(muon, 2026, 8, 18); await muon.loadStats('2026', '07');
+  eq('19.6 tháng đầu dùng sổ: không tính ngày trước khi bắt đầu', muon.els.get('st-trong').textContent, '11 ngày chưa ghi gì');
+
+  h = await app.loadStats('2026', '');
+  const cot = [...h.matchAll(/aria-label="(Tháng \d+: [^"]*)"/g)].map(x => x[1]);
+  eq('19.7 đủ 12 cột', cot.length, 12);
+  eq('19.7 tháng qua + tháng này = số thật; tháng tới = kế hoạch; chưa lập = trống', [5, 6, 7, 8, 9].map(i => cot[i]),
+     ['Tháng 6: thu 8.000.000, chi 2.000.000', 'Tháng 7: thu 0, chi 1.000.000', 'Tháng 8: thu 9.500.000, chi 4.545.000', 'Tháng 9: thu 0, chi 0', 'Tháng 10: thu 0, chi 4.000.000']);
+  check('19.7 tháng tới vẽ nét đứt, có chú thích', (h.match(/border:1\.5px dashed #8A5BFF/g) || []).length === 1 && h.includes('>Kế hoạch<'));
+  check('19.7 trung bình chỉ tính tháng đã trọn (2tr + 1tr) / 2', h.includes('Trung bình 1.500.000/tháng'), h.match(/Trung bình[^<]*/));
+  check('19.7 tổng năm không cộng kế hoạch', h.includes('7.545.000') && !h.includes('11.545.000'));
+  check('19.7 mặc định chọn tháng này, có nút nhảy vào', h.includes("stOpen('2026-08')"));
+  app.run("stPick('2026-06')"); check('19.7 bấm cột T6 → nút nhảy vào T6', app.html().includes("stOpen('2026-06')"));
+  app.run("stOpen('2026-06')"); await sleep();
+  eq('19.8 nhảy vào tháng', [app.els.get('stats-month').value, app.els.get('st-label').textContent], ['06', 'Tháng 6/2026']);
+  eq('19.8 tháng đầu sổ: nút lùi khóa, nút tới mở', [app.els.get('st-prev').disabled, app.els.get('st-next').disabled], [true, false]);
+  app.run("stMode('nam')"); await sleep(); app.run("stMode('thang')"); await sleep();
+  eq('19.8 sang Cả năm rồi về: đúng tháng đang xem', app.els.get('st-label').textContent, 'Tháng 6/2026');
+  app.run("stOpen('2026-12')"); await sleep(); eq('19.8 tháng 12 là cuối', app.els.get('st-next').disabled, true);
+  app.run('S.budget.months["2027-03"] = S.budget.months["2026-10"]; stMove(1)'); await sleep();
+  eq('19.8 đã lập dự toán năm sau → đi tiếp qua năm', app.els.get('st-label').textContent, 'Tháng 1/2027');
+  const la = mk([row('05/08/2026', 'Cá nhân', "<img onerror=x> 'A'", 50000)]); const hl = await la.loadStats('2026', '08') + await la.loadStats('2026', '');
+  check('19.9 tên lạ không thành thẻ', !hl.includes('<img'));
+  const dauNam = mk([row('03/07/2026', 'Cá nhân', 'Tiền ăn', 1000000)]); const hd = await dauNam.loadStats('2026', '');
+  check('19.7 tháng này chưa ghi gì vẫn là tháng được chọn sẵn', hd.includes("stOpen('2026-08')"));
+  check('19.7 số 0 không mang dấu', !/[+−]0</.test(await dauNam.loadStats('2026', '08')));
+  const rong = makeApp(makeBackend([])); const hr = await rong.loadStats('2026', '') + await rong.loadStats('2026', '08');
+  check('19.9 sổ trống: không NaN/Infinity/undefined', !/NaN|Infinity|undefined/.test(hr), hr.slice(0, 200));
 }
 
 // ============ KẾT ============

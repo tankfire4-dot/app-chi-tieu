@@ -41,7 +41,7 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
 
 (async () => {
   const browser = await chromium.launch();
-  for (const w of WIDTHS) {
+  await Promise.all(WIDTHS.map(async w => {
     const page = await browser.newPage({ viewport: { width: w, height: 780 }, deviceScaleFactor: 2 });
     const loi = [];
     page.on('pageerror', e => loi.push('pageerror: ' + e.message));
@@ -61,7 +61,7 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
 
     const m = await page.evaluate(async () => {
       // Vào thẳng màn Thống kê như sau khi đăng nhập, KHÔNG gọi enterApp (nó nạp config/đổi UI).
-      document.getElementById('splash').style.display = 'none';
+      const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none';
       const setup = document.getElementById('s-setup');
       setup.classList.add('hidden'); setup.classList.remove('active');
       document.getElementById('nav').classList.remove('hidden');
@@ -74,7 +74,7 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
       await document.fonts.ready;   // chưa xong font thì mọi phép đo bề rộng đều sai
       const box = el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
       const wrap = document.getElementById('stats-content');
-      const cats = [...wrap.querySelectorAll('.stat-cat')].map(c => {
+      const cats = [...wrap.querySelectorAll('.stat-cat[data-k^="ca:"]')].map(c => {
         const badge = c.querySelector('span[style*="min-width:33px"]');
         const bg = c.querySelector('.prog-bg'), fill = c.querySelector('.prog-fill');
         return {
@@ -84,12 +84,10 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
           bg: box(bg).w, fill: box(fill).w
         };
       });
-      const notes = [...wrap.querySelectorAll('p')].filter(p => p.textContent.includes('% trên thu nhập'));
+      const notes = [...wrap.querySelectorAll('span')].filter(p => p.textContent === '% trên thu nhập');
       return {
         cats,
-        chuThich: notes.map(p => ({ text: p.textContent, box: box(p),
-          duoiHeader: box(p).t >= box(p.previousElementSibling).b - 0.5,
-          trenItem: box(p).b <= box(p.nextElementSibling).t + 0.5 })),
+        chuThich: notes.map(p => ({ ok: box(p).l >= box(p.previousElementSibling).r - 0.5 })),
         trai: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
         vuotPhai: [...wrap.querySelectorAll('*')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 0.5).length,
         html: wrap.innerHTML
@@ -100,8 +98,7 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
     check(`${nhan}: không có lỗi console`, loi.length === 0, loi);
     check(`${nhan}: trang không trượt ngang`, m.trai);
     check(`${nhan}: không phần tử nào tràn khỏi màn`, m.vuotPhai === 0, m.vuotPhai);
-    check(`${nhan}: đủ 2 chú thích "% trên thu nhập kỳ đang xem"`, m.chuThich.length === 2, m.chuThich.map(c => c.text));
-    check(`${nhan}: chú thích không đè chữ trên/dưới`, m.chuThich.every(c => c.duoiHeader && c.trenItem), m.chuThich);
+    check(`${nhan}: có chú thích "% trên thu nhập", không đè tiêu đề`, m.chuThich.length === 1 && m.chuThich[0].ok, m.chuThich);
     check(`${nhan}: badge vượt 100% hiện đúng`, m.cats.some(c => c.badge.trim() === '120%'), m.cats.map(c => c.badge));
     check(`${nhan}: badge <1% hiện đúng`, m.cats.some(c => c.badge.trim() === '<1%'), m.cats.map(c => c.badge));
     check(`${nhan}: thanh không tràn khỏi rãnh`, m.cats.every(c => c.fill <= c.bg + 0.5), m.cats.map(c => [c.ten, c.fill, c.bg]));
@@ -117,7 +114,7 @@ const DEBTS = [{ name: 'A. Hải', balance: 700000 }, { name: 'C. Kỳ', balance
     await page.waitForTimeout(150);
     await page.screenshot({ path: path.join(OUT, `stats-${w}-duoi.png`) });
     await page.close();
-  }
+  }));
   await browser.close();
 
   console.log(`ĐẠT ${pass} · TRƯỢT ${fails.length}   (ảnh: tests/anh-qa/stats-320|393|412.png)`);
