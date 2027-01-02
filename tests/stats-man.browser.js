@@ -19,7 +19,7 @@ async function thu(browser, w, h) {
     a(8, 10, 'Cho mượn/ Ứng', 'Cty', 820, 'nước văn phòng', 'A. Hải');
     const budget = []; for (let m = 8; m <= 12; m++) { const b = (type, name, amount) => budget.push({ month: '2026-' + p(m), type, name, amount: amount * 1000 });
       b('Thu nhập', 'Lương', 9500); b('Cá nhân', 'Tiền ăn', 3000); b('Cá nhân', 'Tiền trọ/ điện nước', 1800); b('Cá nhân', 'Học tập/ Phát triển bản thân', 900); b('Cá nhân', 'Mua sắm, đồ dùng', 300); b('Cá nhân', 'Gym, thể thao, TPBS', 250); if (m === 11) b('Cá nhân', 'Trả nợ', 10500); }
-    window.fetch = async u => { const q = new URL(u).searchParams.get('action'); return { ok: true, status: 200, json: async () => Object.assign({ success: true },
+    window.__goi = []; window.fetch = async u => { const q = new URL(u).searchParams.get('action'); window.__goi.push(Object.fromEntries(new URL(u).searchParams)); return { ok: true, status: 200, json: async () => Object.assign({ success: true },
       q === 'getRows' ? { rows: rows.slice().reverse(), scope: 'all' } : q === 'getConfig' ? { owner: 'Khoa', people: [], categories: [], startBalance: 3000000, startDate: '01/01/2026' } : q === 'getBudget' ? { budget } : {}) }; };
     localStorage.setItem('apiUrl', 'https://fixture.local/exec');
   });
@@ -58,6 +58,15 @@ async function thu(browser, w, h) {
   await page.click('#st-prev'); check(w + ': lùi tới tháng đầu sổ thì khóa', await nhan() === 'Tháng 1/2026' && await page.locator('#st-prev').isDisabled());
   await page.click('#nav-budget'); await page.waitForSelector('#bud-table th.now'); await page.locator('#bud-table th.now').click();
   check(w + ': từ bảng Dự toán bấm T8 → Thống kê T8', await page.locator('#s-stats').isVisible() && await nhan() === 'Tháng 8/2026');
+  await page.evaluate(() => showAdd(0)); await page.waitForTimeout(400);
+  check(w + ': màn ghi không còn khối khoản hay ghi, vẫn đủ ô số tiền', !(await page.locator('#s-add').innerText()).toLowerCase().includes('khoản hay ghi') && await page.locator('#kind-chi').isVisible() && await page.locator('#btn0').count() === 1);
+  await page.click('#kind-thu'); check(w + ': đổi sang Thu nhập', await page.locator('#btn0').textContent() === 'Ghi thu nhập'); await page.click('#kind-chi');
+  await page.screenshot({ path: path.join(OUT, `ghi-${w}.png`) });
+  await page.evaluate(() => { selectPerson0([...document.querySelectorAll('#pc0 .chip')].find(c => c.dataset.name === OWNER)); document.getElementById('dt0').value = 'bún bò'; autoHM(0); });
+  for (const so of ['4', '5', '000']) await page.locator('#tpanel0').getByText(so, { exact: true }).first().click();
+  await page.click('#btn0'); await page.waitForTimeout(600);
+  const gui = await page.evaluate(() => window.__goi.filter(x => !/^get/.test(x.action)));
+  check(w + ': gõ 45.000, bấm Ghi lại → gửi đúng 1 khoản', gui.length === 1 && +gui[0].amount === 45000 && gui[0].detail === 'bún bò', gui.map(x => ({ ...x, token: undefined })));
   check(w + ': không lỗi JS', !loi.length, loi);
   await page.close();
 }

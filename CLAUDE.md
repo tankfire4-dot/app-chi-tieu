@@ -62,8 +62,6 @@ nên frontend giữ bản sao cả sổ (`ct_book`), vẽ từ đó rồi `syncB
 test mục 12 so hai bên. Lệnh ghi chạy nền (`saveInBackground`), xong thì chép dòng vừa ghi vào sổ
 trên máy (`bookAddRows`/`bookEditRow` = bản dịch `addRow/addSplit/addFronted/editRow` → **sửa luật
 ghi phải sửa CẢ HAI**, test mục 16) rồi ép đồng bộ. Gọi Google có hạn chờ: đọc 30s, ghi 90s.
-**GHI NHANH (v72):** `quickItems` rút tối đa 8 khoản hay ghi từ sổ 120 ngày, `quickTap` điền form rồi gọi `submit0`; chỉ
-vẽ lúc mở màn ghi, không vẽ lại khi đồng bộ. Test mục 18 + `tests/quick.browser.js`.
 **ĐỐI SOÁT (v73):** `recCalc` so, `recFill` ghi bù phần thiếu (chi tiết `ghi bù đối soát`); `recLastKey` tính ngày nhắc từ
 khoản bù + `ct_doisoat`. Test `tests/reconcile.browser.js`.
 **THỐNG KÊ (v74):** kỳ xem ở hai ô ẩn `stats-month` (rỗng = cả năm) và `stats-year`; `stOpen(key)` nhảy vào một tháng.

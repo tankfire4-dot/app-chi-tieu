@@ -12,6 +12,17 @@ Mỗi mục theo khung: **Vấn đề → Quyết định → Vì sao → Bài h
 
 ---
 
+## 2027-01-02 — Bỏ khối "Khoản hay ghi" (v75)
+
+**Quyết định:** gỡ hẳn khối nút làm ở v72 và phần tính của nó, không để lại công tắc ẩn. Khoa dùng thật một ngày rồi báo
+không xài. Ghi khoản mới vẫn như trước v72.
+
+**Kiểm:** đủ bộ test; thêm bài gõ số rồi bấm Ghi lại ở `tests/stats-man.browser.js` thay bài cũ đã gỡ.
+
+**Bài học:** đoán từ sổ rằng khoản lặp nhiều thì cần nút bấm sẵn là chưa đủ; khối này còn đẩy bàn phím số xuống dưới.
+
+---
+
 ## 2027-01-01 (tối) — Màn Thống kê mới, nối với Dự toán (v74)
 
 **Vấn đề:** Thống kê chỉ so % với thu nhập, không biết còn được tiêu bao nhiêu; có khối Công nợ trùng màn Công nợ.

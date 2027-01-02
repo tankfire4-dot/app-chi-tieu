@@ -77,7 +77,6 @@ async function thu(browser, w, h) {
   await page.waitForTimeout(400); await page.screenshot({ path: path.join(OUT, `reconcile-${w}-nhac.png`) });
   const r = await page.evaluate(() => { const a = document.getElementById('rec-last').getBoundingClientRect(); return a.left >= 0 && a.right <= innerWidth; });
   check(w + ': dòng nhắc nằm trong màn', r);
-  check(w + ': khoản bù không lên nút ghi nhanh', await page.evaluate(() => { const x = [1, 2, 3, 4, 5].map(a => ({ name: 'Khoa', category: 'Cá nhân', date: todayVN(), detail: 'ghi bù đối soát', amount: a * 1000 })); return quickItems(x, Date.now()).length === 0; }));
   check(w + ': không lỗi JS', !loi.length, loi);
   await page.close();
 }
